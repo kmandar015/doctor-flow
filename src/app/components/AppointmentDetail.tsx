@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState } from "react";
+import { skipToken } from "@reduxjs/toolkit/query";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -17,7 +18,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import type { Appointment, AppointmentStatus } from "@/lib/database/types";
+import type { AppointmentStatus } from "@/lib/database/types";
 import { AppointmentAvatar } from "@/app/dashboard/components/AppointmentAvatar";
 import {
   deriveAge,
@@ -30,6 +31,14 @@ import { todayISO } from "@/lib/dates";
 import { useToast } from "./ToastContext";
 import { FollowUpDrawer } from "./FollowUpDrawer";
 import { Modal } from "./Modal";
+import { DetailModalSkeleton } from "./Skeleton";
+import {
+  apiErrorMessage,
+  apiErrorStatus,
+  useGetAppointmentQuery,
+  useRescheduleAppointmentMutation,
+  useUpdateAppointmentStatusMutation,
+} from "@/lib/store/api";
 
 // ─── Status display helpers ───────────────────────────────────────────────────
 
@@ -56,14 +65,19 @@ export function AppointmentDetail({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
-  const [fetchState, setFetchState] = useState<{
-    resolvedId: string | null;
-    appointment: Appointment | null;
-    error: string | null;
-  }>({ resolvedId: null, appointment: null, error: null });
-  const [retryCount, setRetryCount] = useState(0);
+  const {
+    currentData: appointment,
+    isFetching,
+    isError,
+    error: queryError,
+    refetch,
+  } = useGetAppointmentQuery(appointmentId ?? skipToken);
+  const [updateStatus, { isLoading: isUpdatingStatus }] =
+    useUpdateAppointmentStatusMutation();
+  const [reschedule, { isLoading: isSavingReschedule }] =
+    useRescheduleAppointmentMutation();
+  const isPending = isUpdatingStatus || isSavingReschedule;
   const [actionError, setActionError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
 
   const [isRescheduling, setIsRescheduling] = useState(false);
   const [rescheduleDate, setRescheduleDate] = useState("");
@@ -71,124 +85,71 @@ export function AppointmentDetail({
   const [isCancelling, setIsCancelling] = useState(false);
   const [addFollowUpOpen, setAddFollowUpOpen] = useState(false);
 
-  const { resolvedId, appointment, error: fetchError } = fetchState;
-  const loading =
-    appointmentId !== null && resolvedId !== appointmentId && !fetchError;
+  const loading = isFetching && !appointment;
+  const fetchError =
+    !isFetching && isError
+      ? apiErrorStatus(queryError) === 404
+        ? "Appointment not found."
+        : "Unable to load appointment. Please try again."
+      : null;
 
   const handleClose = () => {
     setIsRescheduling(false);
     setIsCancelling(false);
     setAddFollowUpOpen(false);
+    setActionError(null);
     onClose();
   };
 
-  useEffect(() => {
-    let cancelled = false;
+  const startReschedule = () => {
+    if (appointment) {
+      setRescheduleDate(appointment.appointmentDate);
+      setRescheduleTime(appointment.appointmentTime);
+    }
+    setIsRescheduling(true);
+  };
 
-    if (!appointmentId) {
+  const fail = (error: unknown) => {
+    const msg = apiErrorMessage(
+      error,
+      "Could not update appointment. Please try again.",
+    );
+    setActionError(msg);
+    showToast(msg, "error");
+  };
+
+  const handleStatusChange = async (nextStatus: AppointmentStatus) => {
+    if (!appointment) return;
+    setActionError(null);
+    try {
+      await updateStatus({ id: appointment.id, status: nextStatus }).unwrap();
+    } catch (error) {
+      fail(error);
       return;
     }
+    showToast("Appointment status updated successfully.");
+    // The dashboard and calendar are drawn on the server.
+    router.refresh();
+    setIsCancelling(false);
+  };
 
-    fetch(`/api/appointments/${appointmentId}`)
-      .then((res) => {
-        if (res.status === 404) throw new Error("not-found");
-        if (!res.ok) throw new Error("server-error");
-        return res.json() as Promise<{ appointment: Appointment }>;
-      })
-      .then(({ appointment: data }) => {
-        if (cancelled) return;
-        setActionError(null);
-        setFetchState({
-          resolvedId: appointmentId,
-          appointment: data,
-          error: null,
-        });
-        setRescheduleDate(data.appointmentDate);
-        setRescheduleTime(data.appointmentTime);
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setFetchState({
-          resolvedId: appointmentId,
-          appointment: null,
-          error:
-            err.message === "not-found"
-              ? "Appointment not found."
-              : "Unable to load appointment. Please try again.",
-        });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [appointmentId, retryCount]);
-
-  const handleStatusChange = (nextStatus: AppointmentStatus) =>
-    startTransition(async () => {
-      if (!appointment) return;
-      setActionError(null);
-      const res = await fetch(`/api/appointments/${appointment.id}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        const msg =
-          data?.error ?? "Could not update appointment. Please try again.";
-        setActionError(msg);
-        showToast(msg, "error");
-        return;
-      }
-      showToast("Appointment status updated successfully.");
-      router.refresh();
-      setIsCancelling(false);
-
-      // Update local state without closing drawer
-      setFetchState((prev) => ({
-        ...prev,
-        appointment: { ...prev.appointment!, status: nextStatus },
-      }));
-    });
-
-  const handleReschedule = () =>
-    startTransition(async () => {
-      if (!appointment) return;
-      setActionError(null);
-      const res = await fetch(`/api/appointments/${appointment.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appointmentDate: rescheduleDate,
-          appointmentTime: rescheduleTime,
-        }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        const msg =
-          data?.error ?? "Could not update appointment. Please try again.";
-        setActionError(msg);
-        showToast(msg, "error");
-        return;
-      }
-      showToast("Appointment rescheduled successfully.");
-      router.refresh();
-      setIsRescheduling(false);
-
-      // Update local state
-      setFetchState((prev) => ({
-        ...prev,
-        appointment: {
-          ...prev.appointment!,
-          appointmentDate: rescheduleDate,
-          appointmentTime: rescheduleTime,
-        },
-      }));
-    });
+  const handleReschedule = async () => {
+    if (!appointment) return;
+    setActionError(null);
+    try {
+      await reschedule({
+        id: appointment.id,
+        appointmentDate: rescheduleDate,
+        appointmentTime: rescheduleTime,
+      }).unwrap();
+    } catch (error) {
+      fail(error);
+      return;
+    }
+    showToast("Appointment rescheduled successfully.");
+    router.refresh();
+    setIsRescheduling(false);
+  };
 
   if (!appointmentId) return null;
 
@@ -211,7 +172,7 @@ export function AppointmentDetail({
         },
         {
           label: "Reschedule",
-          onClick: () => setIsRescheduling(true),
+          onClick: startReschedule,
           variant: "secondary",
           Icon: Calendar,
         },
@@ -251,23 +212,14 @@ export function AppointmentDetail({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          {loading && (
-            <p className="py-16 text-center text-sm text-slate-400">Loading…</p>
-          )}
+          {loading && <DetailModalSkeleton panels={[4, 4]} />}
 
           {!loading && fetchError && (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <AlertCircle size={32} className="text-slate-300" />
               <p className="text-sm text-slate-500">{fetchError}</p>
               <button
-                onClick={() => {
-                  setFetchState({
-                    resolvedId: null,
-                    appointment: null,
-                    error: null,
-                  });
-                  setRetryCount((c) => c + 1);
-                }}
+                onClick={() => void refetch()}
                 className="rounded-lg bg-teal-50 px-4 py-2 text-sm font-semibold text-brand hover:bg-teal-100"
               >
                 Try again

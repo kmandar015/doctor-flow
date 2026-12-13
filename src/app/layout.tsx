@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AppFrame, type FrameDoctor } from "./components/AppFrame";
+import { StoreProvider } from "./components/StoreProvider";
 import { ToastProvider } from "./components/ToastContext";
 import { getSessionDoctorId } from "@/lib/database/auth";
 import { doctorInitials, getDoctorById } from "@/lib/database/doctors";
@@ -28,9 +29,11 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body>
-        <ToastProvider>
-          <AppFrame doctor={await getFrameDoctor()}>{children}</AppFrame>
-        </ToastProvider>
+        <StoreProvider>
+          <ToastProvider>
+            <AppFrame doctor={await getFrameDoctor()}>{children}</AppFrame>
+          </ToastProvider>
+        </StoreProvider>
       </body>
     </html>
   );

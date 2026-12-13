@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatPhone } from "@/lib/phone";
 import { Search, UserPlus, MoreHorizontal } from "lucide-react";
-import type { PatientWithStats } from "@/lib/database/patients";
 import { AppointmentAvatar } from "@/app/dashboard/components/AppointmentAvatar";
+import { TableRowsSkeleton } from "@/app/components/Skeleton";
+import { useGetPatientsQuery } from "@/lib/store/api";
 import {
   deriveAge,
   deriveColor,
@@ -14,58 +15,32 @@ import {
 import { RegisterPatientDrawer } from "./RegisterPatientDrawer";
 import { PatientDetailDrawer } from "./PatientDetailDrawer";
 
+const COLUMNS = "lg:grid-cols-[1.45fr_1fr_1.2fr_0.8fr_36px]";
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function PatientsClient({
-  patients: initialPatients,
-}: {
-  patients: PatientWithStats[];
-}) {
-  const [patients, setPatients] = useState<PatientWithStats[]>(initialPatients);
+export function PatientsClient() {
   const [query, setQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [registerOpen, setRegisterOpen] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(
     null,
   );
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchPatients = useCallback(async (search: string) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const url = search.trim()
-        ? `/api/patients?search=${encodeURIComponent(search)}`
-        : "/api/patients";
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Failed to load patients.");
-      const data = (await res.json()) as { patients: PatientWithStats[] };
-      setPatients(data.patients);
-    } catch {
-      setError("Unable to load patients. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  // Debounced search
+  // Search once typing pauses.
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      void fetchPatients(query);
-    }, 300);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [query, fetchPatients]);
+    const timer = setTimeout(() => setSearch(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
-  const handleRegisterSuccess = (patient: PatientWithStats) => {
-    setPatients((prev) =>
-      [patient, ...prev].sort((a, b) => a.name.localeCompare(b.name)),
-    );
-    setRegisterOpen(false);
-  };
+  const {
+    currentData: patients,
+    isFetching,
+    isError,
+  } = useGetPatientsQuery(search);
+  // A skeleton only when there is nothing yet to show for this search.
+  const isLoading = isFetching && !patients;
+  const error = !isFetching && isError ? "Unable to load patients. Please try again." : null;
 
   return (
     <>
@@ -101,15 +76,13 @@ export function PatientsClient({
         </div>
 
         {/* States */}
-        {isLoading && (
-          <p className="py-16 text-center text-sm text-slate-400">Loading…</p>
-        )}
+        {isLoading && <TableRowsSkeleton columns={COLUMNS} avatar />}
 
         {!isLoading && error && (
           <p className="py-16 text-center text-sm text-rose-500">{error}</p>
         )}
 
-        {!isLoading && !error && patients.length === 0 && (
+        {!isLoading && !error && patients?.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-16 text-center">
             <p className="text-sm font-semibold text-slate-600">
               No patients found
@@ -123,7 +96,7 @@ export function PatientsClient({
         )}
 
         {/* Rows */}
-        {!isLoading && !error && patients.length > 0 && (
+        {!isLoading && !error && patients && patients.length > 0 && (
           <div className="divide-y divide-slate-100">
             {patients.map((patient) => {
               const initials = deriveInitials(patient.name);
@@ -191,7 +164,7 @@ export function PatientsClient({
       <RegisterPatientDrawer
         open={registerOpen}
         onClose={() => setRegisterOpen(false)}
-        onSuccess={handleRegisterSuccess}
+        onSuccess={() => setRegisterOpen(false)}
       />
 
       {selectedPatientId && (

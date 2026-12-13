@@ -2,45 +2,34 @@
 
 import { useState } from "react";
 import { todayISO } from "@/lib/dates";
-import type { FollowUp } from "@/lib/database/types";
 import { formatDate, formatTime } from "@/lib/appointments/view-models";
 import { MoreHorizontal } from "lucide-react";
+import { TableRowsSkeleton } from "@/app/components/Skeleton";
+import { useGetFollowUpsQuery, type FollowUpFilter } from "@/lib/store/api";
 import { FollowUpDetailDrawer } from "./FollowUpDetailDrawer";
 
-type Filter = "today" | "upcoming" | "overdue" | "completed" | "all";
+type Filter = FollowUpFilter;
+
+const COLUMNS = "lg:grid-cols-[1.5fr_1fr_1.5fr_1fr_36px]";
 
 export function FollowUpsClient({
-  initialFollowUps,
   initialFilter = "today",
 }: {
-  initialFollowUps: FollowUp[];
   initialFilter?: Filter;
 }) {
-  const [followUps, setFollowUps] = useState<FollowUp[]>(initialFollowUps);
   const [filter, setFilter] = useState<Filter>(initialFilter);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const fetchFollowUps = async (f: typeof filter) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/follow-ups?filter=${f}`);
-      if (!res.ok) throw new Error("Failed to load follow-ups.");
-      const data = (await res.json()) as { followUps: FollowUp[] };
-      setFollowUps(data.followUps);
-    } catch {
-      setError("Unable to load follow-ups. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const {
+    currentData: followUps,
+    isFetching,
+    isError,
+  } = useGetFollowUpsQuery(filter);
+  // A skeleton only when there is nothing yet to show for this tab.
+  const isLoading = isFetching && !followUps;
+  const error = !isFetching && isError ? "Unable to load follow-ups. Please try again." : null;
 
-  const handleFilterChange = (newFilter: typeof filter) => {
-    setFilter(newFilter);
-    void fetchFollowUps(newFilter);
-  };
+  const handleFilterChange = (newFilter: Filter) => setFilter(newFilter);
 
   return (
     <>
@@ -70,15 +59,11 @@ export function FollowUpsClient({
           <span />
         </div>
 
-        {isLoading && (
-          <p className="py-16 text-center text-sm text-slate-400">
-            Loading follow-ups...
-          </p>
-        )}
+        {isLoading && <TableRowsSkeleton columns={COLUMNS} />}
         {!isLoading && error && (
           <p className="py-16 text-center text-sm text-rose-500">{error}</p>
         )}
-        {!isLoading && !error && followUps.length === 0 && (
+        {!isLoading && !error && followUps?.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-16 text-center">
             <p className="text-sm font-semibold text-slate-600">
               {filter === "today"
@@ -94,7 +79,7 @@ export function FollowUpsClient({
           </div>
         )}
 
-        {!isLoading && !error && followUps.length > 0 && (
+        {!isLoading && !error && followUps && followUps.length > 0 && (
           <div className="divide-y divide-slate-100">
             {followUps.map((followUp) => (
               <article
@@ -146,7 +131,6 @@ export function FollowUpsClient({
         <FollowUpDetailDrawer
           followUpId={selectedId}
           onClose={() => setSelectedId(null)}
-          onChanged={() => void fetchFollowUps(filter)}
         />
       )}
     </>

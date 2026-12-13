@@ -1,12 +1,7 @@
-import { listPatientsWithStats } from "@/lib/database/patients";
-import { getCurrentDoctorId } from "@/lib/database/auth";
 import { PatientsClient } from "./components/PatientsClient";
 
-export const dynamic = "force-dynamic";
-
-export default async function PatientsPage() {
-  const patients = await listPatientsWithStats(await getCurrentDoctorId());
-
+/** The list is fetched in the browser, so the page shows at once. */
+export default function PatientsPage() {
   return (
     <main className="mx-auto max-w-[1500px] px-5 py-8 sm:px-8 lg:px-10">
       <div className="pt-8 md:pt-0">
@@ -18,7 +13,7 @@ export default async function PatientsPage() {
           Keep the details and history of everyone you care for.
         </p>
       </div>
-      <PatientsClient patients={patients} />
+      <PatientsClient />
     </main>
   );
 }

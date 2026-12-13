@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { api, apiErrorMessage, useLoginMutation } from "@/lib/store/api";
+import { useAppDispatch } from "@/lib/store/store";
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
@@ -11,7 +13,10 @@ export function LoginForm({ next }: { next: string }) {
     {},
   );
   const [serverError, setServerError] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const dispatch = useAppDispatch();
+  const [login, { isLoading: isSigningIn }] = useLoginMutation();
+  const [isNavigating, startTransition] = useTransition();
+  const isPending = isSigningIn || isNavigating;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -22,20 +27,21 @@ export function LoginForm({ next }: { next: string }) {
     setServerError("");
     if (Object.keys(nextErrors).length) return;
 
-    startTransition(async () => {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        setServerError(data?.error ?? "Could not sign in. Please try again.");
-        return;
-      }
-      router.replace(next);
-      router.refresh();
-    });
+    login({ email: email.trim(), password })
+      .unwrap()
+      .then(() => {
+        // Nothing cached from an earlier session may show for this doctor.
+        dispatch(api.util.resetApiState());
+        startTransition(() => {
+          router.replace(next);
+          router.refresh();
+        });
+      })
+      .catch((error: unknown) =>
+        setServerError(
+          apiErrorMessage(error, "Could not sign in. Please try again."),
+        ),
+      );
   };
 
   return (

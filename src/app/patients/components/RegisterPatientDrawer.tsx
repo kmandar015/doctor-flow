@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { UserPlus, X } from "lucide-react";
 import type { PatientWithStats } from "@/lib/database/patients";
 import { useToast } from "@/app/components/ToastContext";
 import { Modal } from "@/app/components/Modal";
+import {
+  apiErrorMessage,
+  apiErrorStatus,
+  useCreatePatientMutation,
+} from "@/lib/store/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -47,7 +52,7 @@ export function RegisterPatientDrawer({
   const [form, setForm] = useState<FormState>(emptyForm);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [createPatient, { isLoading: isPending }] = useCreatePatientMutation();
 
   if (!open) return null;
 
@@ -86,42 +91,35 @@ export function RegisterPatientDrawer({
       return;
     }
     setServerError(null);
-    startTransition(async () => {
-      const res = await fetch("/api/patients", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          firstName: form.firstName.trim(),
-          lastName: form.lastName.trim(),
-          phone: form.phone.trim(),
-          email: form.email.trim() || undefined,
-          dateOfBirth: form.dateOfBirth || undefined,
-          gender: form.gender || undefined,
-          address: form.address.trim() || undefined,
-          notes: form.notes.trim() || undefined,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        const msg = data?.error ?? "Could not register patient. Please try again.";
-        if (res.status === 409) {
+    createPatient({
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim() || undefined,
+      dateOfBirth: form.dateOfBirth || undefined,
+      gender: form.gender || undefined,
+      address: form.address.trim() || undefined,
+      notes: form.notes.trim() || undefined,
+    })
+      .unwrap()
+      .then((patient) => {
+        showToast(`${patient.name} has been registered.`);
+        setForm(emptyForm);
+        setErrors({});
+        onSuccess(patient);
+      })
+      .catch((error: unknown) => {
+        const msg = apiErrorMessage(
+          error,
+          "Could not register patient. Please try again.",
+        );
+        if (apiErrorStatus(error) === 409) {
           setErrors((prev) => ({ ...prev, phone: msg }));
         } else {
           setServerError(msg);
         }
         showToast(msg, "error");
-        return;
-      }
-
-      const data = (await res.json()) as { patient: PatientWithStats };
-      showToast(`${data.patient.name} has been registered.`);
-      setForm(emptyForm);
-      setErrors({});
-      onSuccess(data.patient);
-    });
+      });
   };
 
   return (

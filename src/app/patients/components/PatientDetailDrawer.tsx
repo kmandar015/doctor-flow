@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { X, ExternalLink, AlertCircle } from "lucide-react";
 import Link from "next/link";
-import type { PatientWithStats } from "@/lib/database/patients";
 import { AppointmentAvatar } from "@/app/dashboard/components/AppointmentAvatar";
 import {
   deriveAge,
@@ -12,6 +10,8 @@ import {
   formatDate,
 } from "@/lib/appointments/view-models";
 import { Modal } from "@/app/components/Modal";
+import { DetailModalSkeleton } from "@/app/components/Skeleton";
+import { useGetPatientQuery } from "@/lib/store/api";
 
 export function PatientDetailDrawer({
   patientId,
@@ -20,31 +20,10 @@ export function PatientDetailDrawer({
   patientId: string;
   onClose: () => void;
 }) {
-  const [patient, setPatient] = useState<PatientWithStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const loading = !patient && !error;
-
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPatient(null);
-     
-    setError(null);
-    fetch(`/api/patients/${patientId}`)
-      .then((res) => {
-        if (!res.ok) throw new Error("not-found");
-        return res.json() as Promise<{ patient: PatientWithStats }>;
-      })
-      .then(({ patient: data }) => {
-        if (!cancelled) setPatient(data);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Unable to load patient.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [patientId]);
+  const { currentData: patient, isFetching, isError } =
+    useGetPatientQuery(patientId);
+  const loading = isFetching && !patient;
+  const error = !isFetching && isError ? "Unable to load patient." : null;
 
   return (
     <Modal label="Patient details" onClose={onClose}>
@@ -60,16 +39,14 @@ export function PatientDetailDrawer({
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
-        {loading && (
-          <p className="py-16 text-center text-sm text-slate-400">Loading…</p>
-        )}
+        {loading && <DetailModalSkeleton panels={[4]} />}
         {error && (
           <div className="flex flex-col items-center gap-3 py-16 text-center">
             <AlertCircle size={32} className="text-slate-300" />
             <p className="text-sm text-slate-500">{error}</p>
           </div>
         )}
-        {patient && (
+        {!loading && !error && patient && (
           <>
             <div className="flex items-center gap-4">
               <AppointmentAvatar

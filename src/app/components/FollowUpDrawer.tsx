@@ -6,6 +6,7 @@ import { useToast } from "@/app/components/ToastContext";
 import type { Patient } from "@/lib/database/types";
 import { todayISO } from "@/lib/dates";
 import { Modal } from "./Modal";
+import { apiErrorMessage, useCreateFollowUpMutation } from "@/lib/store/api";
 
 export function FollowUpDrawer({
   open,
@@ -25,44 +26,30 @@ export function FollowUpDrawer({
   const [time, setTime] = useState("");
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createFollowUp, { isLoading: isSubmitting }] = useCreateFollowUpMutation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
     try {
-      const res = await fetch("/api/follow-ups", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patientId: patient.id,
-          appointmentId,
-          followUpDate: date,
-          followUpTime: time,
-          reason,
-          notes,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to create follow-up");
-      }
-
-      showToast("Follow-up saved. The patient will get a WhatsApp message.");
-      setDate("");
-      setTime("");
-      setReason("");
-      setNotes("");
-      onSuccess?.();
-      onClose();
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        showToast(err.message, "error");
-      }
-    } finally {
-      setIsSubmitting(false);
+      await createFollowUp({
+        patientId: patient.id,
+        appointmentId,
+        followUpDate: date,
+        followUpTime: time,
+        reason,
+        notes,
+      }).unwrap();
+    } catch (err) {
+      showToast(apiErrorMessage(err, "Failed to create follow-up"), "error");
+      return;
     }
+    showToast("Follow-up saved. The patient will get a WhatsApp message.");
+    setDate("");
+    setTime("");
+    setReason("");
+    setNotes("");
+    onSuccess?.();
+    onClose();
   };
 
   if (!open) return null;

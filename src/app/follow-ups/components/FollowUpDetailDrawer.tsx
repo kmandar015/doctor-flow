@@ -1,13 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { isPastSlot, todayISO } from "@/lib/dates";
 import { Ban, Calendar, CalendarClock, CheckCircle, Clock, ExternalLink, FileText, X } from "lucide-react";
 import Link from "next/link";
-import type { FollowUp } from "@/lib/database/types";
 import { formatDate, formatTime } from "@/lib/appointments/view-models";
 import { useToast } from "@/app/components/ToastContext";
 import { Modal } from "@/app/components/Modal";
+import { DetailModalSkeleton } from "@/app/components/Skeleton";
+import {
+  apiErrorMessage,
+  useGetFollowUpQuery,
+  useUpdateFollowUpMutation,
+  type FollowUpChange,
+} from "@/lib/store/api";
 
 type Mode = "view" | "reschedule" | "cancel";
 
@@ -23,58 +29,36 @@ export function FollowUpDetailDrawer({
   onChanged?: () => void;
 }) {
   const { showToast } = useToast();
-  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { currentData: followUp, isFetching, isError } =
+    useGetFollowUpQuery(followUpId);
+  const [updateFollowUp, { isLoading: isUpdating }] = useUpdateFollowUpMutation();
   const [actionError, setActionError] = useState<string | null>(null);
-  const [isUpdating, setIsUpdating] = useState(false);
   const [mode, setMode] = useState<Mode>("view");
   const [newDate, setNewDate] = useState("");
   const [newTime, setNewTime] = useState("");
 
-  const loading = !followUp && !error;
+  const loading = isFetching && !followUp;
+  const error = !isFetching && isError ? "Unable to load follow-up." : null;
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/follow-ups/${followUpId}`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to load follow-up");
-        return res.json() as Promise<{ followUp: FollowUp }>;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setFollowUp(data.followUp);
-        setNewDate(data.followUp.followUpDate);
-        setNewTime(data.followUp.followUpTime);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Unable to load follow-up.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [followUpId]);
+  const startReschedule = () => {
+    if (followUp) {
+      setNewDate(followUp.followUpDate);
+      setNewTime(followUp.followUpTime);
+    }
+    setMode("reschedule");
+  };
 
-  const update = async (body: Record<string, string>, success: string) => {
-    setIsUpdating(true);
+  const update = async (change: FollowUpChange, success: string) => {
     setActionError(null);
     try {
-      const res = await fetch(`/api/follow-ups/${followUpId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json().catch(() => null)) as { followUp?: FollowUp; error?: string } | null;
-      if (!res.ok || !data?.followUp) throw new Error(data?.error ?? "Unable to update follow-up.");
-      setFollowUp(data.followUp);
+      await updateFollowUp({ id: followUpId, change }).unwrap();
       setMode("view");
       showToast(success);
       onChanged?.();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Unable to update follow-up.";
+      const message = apiErrorMessage(err, "Unable to update follow-up.");
       setActionError(message);
       showToast(message, "error");
-    } finally {
-      setIsUpdating(false);
     }
   };
 
@@ -101,7 +85,7 @@ export function FollowUpDetailDrawer({
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
-        {loading && <p className="py-16 text-center text-sm text-slate-400">Loading…</p>}
+        {loading && <DetailModalSkeleton avatar={false} panels={[4]} />}
         {error && <p className="py-16 text-center text-sm text-rose-500">{error}</p>}
 
         {followUp && (
@@ -239,7 +223,7 @@ export function FollowUpDetailDrawer({
           ) : (
             <div className="flex flex-col gap-3">
               <button
-                onClick={() => setMode("reschedule")}
+                onClick={startReschedule}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white transition hover:bg-teal-800"
               >
                 <CalendarClock size={16} /> Change date &amp; time

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { todayISO } from "@/lib/dates";
 import { useRouter } from "next/navigation";
 import { Calendar, Clock, Tag } from "lucide-react";
@@ -12,6 +12,7 @@ import { useToast } from "@/app/components/ToastContext";
 import { WhatsAppBubble, type BubbleMessage } from "@/app/components/WhatsAppBubble";
 import { formatPhone } from "@/lib/phone";
 import { FollowUpDetailDrawer } from "@/app/follow-ups/components/FollowUpDetailDrawer";
+import { useUpdatePatientNotesMutation } from "@/lib/store/api";
 
 // ─── Status helpers ────────────────────────────────────────────────────────────
 
@@ -43,7 +44,7 @@ export function PatientDetailClient({
   const router = useRouter();
   const { showToast } = useToast();
   const [notes, setNotes] = useState(patient.notes ?? "");
-  const [isSavingNotes, startNotesTransition] = useTransition();
+  const [saveNotes, { isLoading: isSavingNotes }] = useUpdatePatientNotesMutation();
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<
     string | null
   >(null);
@@ -65,19 +66,13 @@ export function PatientDetailClient({
   ).length;
 
   const handleSaveNotes = () => {
-    startNotesTransition(async () => {
-      const res = await fetch(`/api/patients/${patient.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes }),
-      });
-      if (!res.ok) {
-        showToast("Could not save notes.", "error");
-        return;
-      }
-      showToast("Notes saved successfully.");
-      router.refresh();
-    });
+    saveNotes({ id: patient.id, notes })
+      .unwrap()
+      .then(() => {
+        showToast("Notes saved successfully.");
+        router.refresh();
+      })
+      .catch(() => showToast("Could not save notes.", "error"));
   };
 
   return (

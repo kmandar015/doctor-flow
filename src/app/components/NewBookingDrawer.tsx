@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarPlus,
@@ -18,6 +18,12 @@ import {
 import type { PatientWithStats } from "@/lib/database/patients";
 import { useToast } from "./ToastContext";
 import { Modal } from "./Modal";
+import { Skeleton } from "./Skeleton";
+import {
+  apiErrorMessage,
+  useCreateAppointmentMutation,
+  useLazyGetPatientsQuery,
+} from "@/lib/store/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -95,7 +101,9 @@ function BookingForm({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
-  const [isPending, startTransition] = useTransition();
+  const [createAppointment, { isLoading: isPending }] =
+    useCreateAppointmentMutation();
+  const [findPatients] = useLazyGetPatientsQuery();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [booked, setBooked] = useState<Booked | null>(null);
@@ -164,9 +172,10 @@ function BookingForm({
     }
     setSearching(true);
     searchTimer.current = setTimeout(() => {
-      fetch(`/api/patients?search=${encodeURIComponent(value.trim())}`)
-        .then((res) => res.json() as Promise<{ patients?: PatientWithStats[] }>)
-        .then(({ patients = [] }) => {
+      // A search already made in this session is answered from the cache.
+      findPatients(value.trim(), true)
+        .unwrap()
+        .then((patients) => {
           if (request !== searchRequest.current) return; // a newer search is running
           // A full phone number that belongs to one patient picks them.
           const full = normalizePhone(value);
@@ -241,45 +250,38 @@ function BookingForm({
       gender: gender || undefined,
     };
 
-    startTransition(async () => {
-      const res = await fetch("/api/appointments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patient: { ...patient, email: email.trim() || undefined },
-          walkIn: when === "now",
-          appointmentDate: when === "later" ? date : undefined,
-          appointmentTime: when === "later" ? time : undefined,
-          reason: reason.trim() || undefined,
-          notes: notes.trim() || undefined,
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        error?: string;
-        appointment?: { appointmentDate: string; appointmentTime: string };
-      } | null;
-
-      if (!res.ok || !data?.appointment) {
-        const message =
-          data?.error ?? "Could not create appointment. Please try again.";
+    createAppointment({
+      patient: { ...patient, email: email.trim() || undefined },
+      walkIn: when === "now",
+      appointmentDate: when === "later" ? date : undefined,
+      appointmentTime: when === "later" ? time : undefined,
+      reason: reason.trim() || undefined,
+      notes: notes.trim() || undefined,
+    })
+      .unwrap()
+      .then((appointment) => {
+        showToast("Appointment booked.");
+        // The dashboard and calendar are drawn on the server.
+        router.refresh();
+        if (onSuccess) {
+          onSuccess();
+          onClose();
+          return;
+        }
+        setBooked({
+          name: patient.name,
+          date: appointment.appointmentDate,
+          time: appointment.appointmentTime,
+        });
+      })
+      .catch((error: unknown) => {
+        const message = apiErrorMessage(
+          error,
+          "Could not create appointment. Please try again.",
+        );
         setServerError(message);
         showToast(message, "error");
-        return;
-      }
-
-      showToast("Appointment booked.");
-      router.refresh();
-      if (onSuccess) {
-        onSuccess();
-        onClose();
-        return;
-      }
-      setBooked({
-        name: patient.name,
-        date: data.appointment.appointmentDate,
-        time: data.appointment.appointmentTime,
       });
-    });
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -377,9 +379,20 @@ function BookingForm({
                     </FormField>
 
                     {searching && (
-                      <p className="text-xs text-slate-400">
-                        Checking for existing patients…
-                      </p>
+                      <div role="status" aria-live="polite">
+                        <span className="sr-only">
+                          Checking for existing patients…
+                        </span>
+                        <Skeleton className="mb-1.5 h-3 w-48" />
+                        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                          {[0, 1].map((row) => (
+                            <div key={row} className="space-y-1.5 px-4 py-3">
+                              <Skeleton className="h-4 w-1/2" />
+                              <Skeleton className="h-3 w-1/3" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     )}
 
                     {!searching && matches.length > 0 && (

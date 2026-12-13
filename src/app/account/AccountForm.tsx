@@ -2,9 +2,10 @@
 
 import { Stethoscope } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useToast } from "@/app/components/ToastContext";
 import type { Doctor } from "@/lib/database/types";
+import { apiErrorMessage, useUpdateAccountMutation } from "@/lib/store/api";
 
 type Field = "name" | "phone" | "specialization" | "clinicName";
 
@@ -25,25 +26,21 @@ export function AccountForm({ doctor }: { doctor: Doctor }) {
     clinicName: doctor.clinicName,
   });
   const [serverError, setServerError] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const [updateAccount, { isLoading: isPending }] = useUpdateAccountMutation();
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     setServerError("");
-    startTransition(async () => {
-      const response = await fetch("/api/account", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        setServerError(data?.error ?? "Could not save your profile.");
-        return;
-      }
-      showToast("Profile saved.");
-      router.refresh();
-    });
+    updateAccount(form)
+      .unwrap()
+      .then(() => {
+        showToast("Profile saved.");
+        // The sidebar and header show the name, and are drawn on the server.
+        router.refresh();
+      })
+      .catch((error: unknown) =>
+        setServerError(apiErrorMessage(error, "Could not save your profile.")),
+      );
   };
 
   return (

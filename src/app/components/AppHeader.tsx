@@ -6,11 +6,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FrameDoctor } from "./AppFrame";
 import { NewBookingButton } from "./NewBookingLauncher";
+import { api, useLogoutMutation } from "@/lib/store/api";
+import { useAppDispatch } from "@/lib/store/store";
 
 export function AppHeader({ doctor }: { doctor: FrameDoctor }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const [logoutMutation] = useLogoutMutation();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -32,7 +36,9 @@ export function AppHeader({ doctor }: { doctor: FrameDoctor }) {
   }, [menuOpen]);
 
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await logoutMutation().unwrap().catch(() => undefined);
+    // Drop everything cached for this doctor before the next one signs in.
+    dispatch(api.util.resetApiState());
     router.replace("/login");
     router.refresh();
   };
