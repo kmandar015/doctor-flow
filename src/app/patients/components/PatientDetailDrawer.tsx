@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { PatientWithStats } from "@/lib/database/patients";
 import { AppointmentAvatar } from "@/app/dashboard/components/AppointmentAvatar";
 import {
+  deriveAge,
   deriveColor,
   deriveInitials,
   formatDate,
@@ -98,7 +99,7 @@ export function PatientDetailDrawer({
               {patient.dateOfBirth && (
                 <InfoRow
                   label="Date of birth"
-                  value={formatDate(patient.dateOfBirth)}
+                  value={`${formatDate(patient.dateOfBirth)} (${deriveAge(patient.dateOfBirth)} yrs)`}
                 />
               )}
               {patient.gender && (

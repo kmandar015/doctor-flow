@@ -38,7 +38,7 @@ type ChosenPatient = Pick<
 type When = "now" | "later";
 
 type FieldErrors = Partial<
-  Record<"name" | "phone" | "age" | "gender" | "date" | "time", string>
+  Record<"name" | "phone" | "dateOfBirth" | "gender" | "date" | "time", string>
 >;
 
 type Booked = {
@@ -112,12 +112,12 @@ function BookingForm({
         }
       : null,
   );
-  // A new patient needs a phone, name, age and gender.
+  // A new patient needs a phone, name, date of birth and gender.
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [matches, setMatches] = useState<PatientWithStats[]>([]);
   const [searching, setSearching] = useState(false);
-  const [age, setAge] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [gender, setGender] = useState("");
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchRequest = useRef(0);
@@ -142,8 +142,9 @@ function BookingForm({
     [],
   );
 
-  // A chosen patient may be missing an age or gender.
-  const needsAge = !chosen || !chosen.dateOfBirth;
+  // A chosen patient may be missing a date of birth or gender.
+  const needsDateOfBirth = !chosen || !chosen.dateOfBirth;
+  const oldestBirthDate = `${Number(today.slice(0, 4)) - 120}${today.slice(4)}`;
   const needsGender = !chosen || !chosen.gender;
 
   // ── Patient lookup ────────────────────────────────────────────────────────
@@ -212,12 +213,11 @@ function BookingForm({
     if (!chosen) {
       if (!normalizePhone(phone)) errs.phone = "Enter a valid phone number.";
       if (!name.trim()) errs.name = "Name is required.";
-      if (!age) errs.age = "Age is required.";
+      if (!dateOfBirth) errs.dateOfBirth = "Date of birth is required.";
       if (!gender) errs.gender = "Select a gender.";
     }
-    const years = Number(age);
-    if (age && (!Number.isInteger(years) || years < 0 || years > 120)) {
-      errs.age = "Enter an age between 0 and 120.";
+    if (dateOfBirth && (dateOfBirth > today || dateOfBirth < oldestBirthDate)) {
+      errs.dateOfBirth = "Enter a date of birth in the past 120 years.";
     }
     if (when === "later") {
       if (!date) errs.date = "Pick a date.";
@@ -237,7 +237,7 @@ function BookingForm({
       name: chosen ? chosen.name : name.trim(),
       phone: chosen ? chosen.phone : phone.trim(),
       // Only what was filled in; an existing patient's details are kept.
-      dateOfBirth: age ? approximateBirthDate(today, Number(age)) : undefined,
+      dateOfBirth: dateOfBirth || undefined,
       gender: gender || undefined,
     };
 
@@ -409,32 +409,47 @@ function BookingForm({
                   </div>
                 )}
 
-                {(needsAge || needsGender) && (
-                  <div className="mt-3 grid grid-cols-3 gap-3">
-                    {needsAge && (
-                      <FormField
-                        label={chosen ? "Age" : "Age *"}
-                        htmlFor="booking-age"
-                        error={errors.age}
-                      >
-                        <input
-                          id="booking-age"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={120}
-                          value={age}
-                          onChange={(e) => {
-                            setAge(e.target.value);
-                            setErrors((prev) => ({ ...prev, age: undefined }));
-                          }}
-                          placeholder="yrs"
-                          className={inputCls(!!errors.age)}
-                        />
-                      </FormField>
+                {(needsDateOfBirth || needsGender) && (
+                  <div className="mt-3 space-y-3">
+                    {needsDateOfBirth && (
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="col-span-2">
+                          <FormField
+                            label={chosen ? "Date of birth" : "Date of birth *"}
+                            htmlFor="booking-dob"
+                            error={errors.dateOfBirth}
+                          >
+                            <input
+                              id="booking-dob"
+                              type="date"
+                              min={oldestBirthDate}
+                              max={today}
+                              value={dateOfBirth}
+                              onChange={(e) => {
+                                setDateOfBirth(e.target.value);
+                                setErrors((prev) => ({ ...prev, dateOfBirth: undefined }));
+                              }}
+                              className={inputCls(!!errors.dateOfBirth)}
+                            />
+                          </FormField>
+                        </div>
+                        <div>
+                          <span className="mb-1.5 block text-xs font-semibold text-slate-500">
+                            Age
+                          </span>
+                          <p
+                            aria-live="polite"
+                            className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-sm text-slate-700"
+                          >
+                            {dateOfBirth && dateOfBirth <= today
+                              ? `${deriveAge(dateOfBirth)} yrs`
+                              : "—"}
+                          </p>
+                        </div>
+                      </div>
                     )}
                     {needsGender && (
-                      <div className="col-span-2">
+                      <div>
                         <FormField
                           label={chosen ? "Gender" : "Gender *"}
                           error={errors.gender}
@@ -687,13 +702,6 @@ function patientDetails(p: Pick<ChosenPatient, "phone" | "dateOfBirth" | "gender
   return [formatPhone(p.phone), years > 0 ? `${years} yrs` : null, p.gender]
     .filter(Boolean)
     .join(" · ");
-}
-
-/** Today's date `years` ago: an approximate birth date from a stated age. */
-function approximateBirthDate(today: string, years: number) {
-  const [y, m, d] = today.split("-");
-  const day = m === "02" && d === "29" ? "28" : d;
-  return `${String(Number(y) - years).padStart(4, "0")}-${m}-${day}`;
 }
 
 const inputCls = (hasError: boolean) =>

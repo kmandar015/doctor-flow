@@ -59,7 +59,7 @@ Not recommended here:
 
    ```powershell
    $env:DATABASE_URL = "<public Postgres URL from Railway>"
-   npm run create-doctor -- --email dr@clinic.in --name "Dr. Name" --clinic "Clinic Name" --phone "+91 98765 43210" --specialization "General Physician"
+   node scripts/create-doctor.mjs --email dr@clinic.in --name "Dr. Name" --clinic "Clinic Name" --phone "+91 98765 43210" --specialization "General Physician"
    ```
 
    It prints the doctor ID and a password. For the first doctor, set `WHATSAPP_DOCTOR_ID` to that ID: it receives replies from numbers no doctor knows. Later doctors need nothing extra, because all doctors share one WhatsApp number and each patient's reply goes to their own doctor. Run the same command again with only `--email` to reset a password.

@@ -78,8 +78,11 @@ export async function POST(request: NextRequest) {
   }
   const dateOfBirth = text(patient.dateOfBirth);
   const gender = text(patient.gender);
-  if ((dateOfBirth && !datePattern.test(dateOfBirth)) || (gender && !genders.includes(gender))) {
-    return NextResponse.json({ error: "Invalid age or gender." }, { status: 400 });
+  if (dateOfBirth && (!datePattern.test(dateOfBirth) || dateOfBirth > todayISO())) {
+    return NextResponse.json({ error: "Enter a valid date of birth that is not in the future." }, { status: 400 });
+  }
+  if (gender && !genders.includes(gender)) {
+    return NextResponse.json({ error: "Invalid gender." }, { status: 400 });
   }
 
   try {

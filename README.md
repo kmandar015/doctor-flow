@@ -36,7 +36,7 @@ Run this in PowerShell. On your machine, stop `npm run dev` first, because only 
 
 ```powershell
 $env:DOCTOR_PASSWORD = "choose-a-password"
-npm run create-doctor -- --email doctor@example.com --name "Dr. Name" --clinic "Clinic Name" --phone "+91 98765 43210"
+node scripts/create-doctor.mjs --email doctor@example.com --name "Dr. Name" --clinic "Clinic Name" --phone "+91 98765 43210"
 Remove-Item Env:DOCTOR_PASSWORD
 ```
 

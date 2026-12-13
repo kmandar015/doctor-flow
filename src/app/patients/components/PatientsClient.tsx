@@ -6,6 +6,7 @@ import { Search, UserPlus, MoreHorizontal } from "lucide-react";
 import type { PatientWithStats } from "@/lib/database/patients";
 import { AppointmentAvatar } from "@/app/dashboard/components/AppointmentAvatar";
 import {
+  deriveAge,
   deriveColor,
   deriveInitials,
   formatDate,
@@ -153,7 +154,7 @@ export function PatientsClient({
                       <p className="mt-0.5 text-xs text-slate-400">
                         {patient.gender ?? "—"}
                         {patient.dateOfBirth
-                          ? ` · ${new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear()} yrs`
+                          ? ` · ${deriveAge(patient.dateOfBirth)} yrs`
                           : ""}
                       </p>
                     </div>

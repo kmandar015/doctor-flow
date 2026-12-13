@@ -2,7 +2,7 @@
 /**
  * Creates a doctor login, or sets a new password for an existing one.
  *
- *   npm run create-doctor -- --email dr.kulkarni@clinic.in \
+ *   node scripts/create-doctor.mjs --email dr.kulkarni@clinic.in \
  *     --name "Dr. Chinmay Kulkarni" --clinic "Narayana Homoeopathy Clinic" \
  *     --phone "+91 98765 21098" --specialization "Homoeopathy"
  *

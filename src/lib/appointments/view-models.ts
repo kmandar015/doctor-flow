@@ -12,13 +12,14 @@ export function deriveInitials(name: string) {
     .toUpperCase();
 }
 
-/** Calculates age in whole years from an ISO date-of-birth string. */
-export function deriveAge(dateOfBirth: string | null) {
-  return dateOfBirth
-    ? Math.floor(
-        (Date.now() - new Date(dateOfBirth).getTime()) / 31_557_600_000,
-      )
-    : 0;
+/** Age in whole years from an ISO date of birth; it goes up on the birthday. */
+export function deriveAge(dateOfBirth: string | null, today = new Date()) {
+  if (!dateOfBirth) return 0;
+  const [year, month, day] = dateOfBirth.slice(0, 10).split("-").map(Number);
+  const thisMonth = today.getMonth() + 1;
+  const birthdayPassed =
+    thisMonth > month || (thisMonth === month && today.getDate() >= day);
+  return Math.max(today.getFullYear() - year - (birthdayPassed ? 0 : 1), 0);
 }
 
 /** Picks a deterministic avatar colour from the shared palette. */

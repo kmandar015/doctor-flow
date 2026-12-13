@@ -7,7 +7,7 @@ import { Calendar, Clock, Tag } from "lucide-react";
 import { FollowUpDrawer } from "@/app/components/FollowUpDrawer";
 import type { Patient, Appointment, FollowUp } from "@/lib/database/types";
 import { AppointmentDetail } from "@/app/components/AppointmentDetail";
-import { formatDate, formatTime } from "@/lib/appointments/view-models";
+import { deriveAge, formatDate, formatTime } from "@/lib/appointments/view-models";
 import { useToast } from "@/app/components/ToastContext";
 import { WhatsAppBubble, type BubbleMessage } from "@/app/components/WhatsAppBubble";
 import { formatPhone } from "@/lib/phone";
@@ -99,7 +99,7 @@ export function PatientDetailClient({
               {patient.dateOfBirth && (
                 <InfoRow
                   label="Date of birth"
-                  value={formatDate(patient.dateOfBirth)}
+                  value={`${formatDate(patient.dateOfBirth)} (${deriveAge(patient.dateOfBirth)} yrs)`}
                 />
               )}
               {patient.gender && (

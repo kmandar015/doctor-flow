@@ -5,6 +5,7 @@ import { getPatientAppointments, getPatientById } from "@/lib/database/patients"
 import { getCurrentDoctorId } from "@/lib/database/auth";
 import { AppointmentAvatar } from "@/app/dashboard/components/AppointmentAvatar";
 import {
+  deriveAge,
   deriveColor,
   deriveInitials,
   formatDate,
@@ -61,7 +62,7 @@ export default async function PatientDetailPage({
           <p className="mt-1 text-sm text-slate-400">
             {patient.gender ?? "—"}
             {patient.dateOfBirth
-              ? ` · DOB ${formatDate(patient.dateOfBirth)}`
+              ? ` · ${deriveAge(patient.dateOfBirth)} yrs · DOB ${formatDate(patient.dateOfBirth)}`
               : ""}
           </p>
         </div>
