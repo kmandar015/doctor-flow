@@ -1,22 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import Link from "next/link";
 import { AppointmentAvatar } from "../../dashboard/components/AppointmentAvatar";
 import { AppointmentDetail } from "../../components/AppointmentDetail";
+import { FollowUpDetailDrawer } from "../../follow-ups/components/FollowUpDetailDrawer";
 import { formatTime } from "@/lib/appointments/view-models";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type CalendarAppointment = {
+/** An appointment or a follow-up, as one row of the day's schedule. */
+export type CalendarEntry = {
   id: string;
+  type: "appointment" | "follow-up";
   date: string; // YYYY-MM-DD
   time: string; // HH:MM
   patient: string;
   initials: string;
   color: "blue" | "violet" | "green" | "peach";
-  status: "CONFIRMED" | "PENDING";
   reason: string;
 };
 
@@ -58,23 +61,17 @@ const daysInMonth = (year: number, month: number) =>
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-import type { DoctorAvailability } from "@/lib/database/types";
 import { todayISO } from "@/lib/dates";
 
-export function CalendarClient({
-  appointments,
-  availability,
-}: {
-  appointments: CalendarAppointment[];
-  availability: DoctorAvailability;
-}) {
+export function CalendarClient({ entries }: { entries: CalendarEntry[] }) {
+  const router = useRouter();
   const todayStr = todayISO();
   const [todayYear, todayMonth, todayDay] = todayStr.split("-").map(Number);
 
   const [year, setYear] = useState(todayYear);
   const [month, setMonth] = useState(todayMonth - 1); // 0-indexed
   const [selectedDay, setSelectedDay] = useState(todayDay);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Pick<CalendarEntry, "id" | "type"> | null>(null);
 
   // ── Month navigation ──
   function prevMonth() {
@@ -101,9 +98,9 @@ export function CalendarClient({
   const blanks = firstDayOffset(year, month);
   const selectedDateStr = toDateStr(year, month, selectedDay);
 
-  // Dates in the current month that have at least one appointment
+  // Dates in the current month that have at least one visit
   const appointmentDates = new Set(
-    appointments
+    entries
       .filter((a) => {
         const [y, m] = a.date.split("-").map(Number);
         return y === year && m === month + 1;
@@ -111,54 +108,10 @@ export function CalendarClient({
       .map((a) => a.date),
   );
 
-  // Appointments for the selected day, sorted by time
-  const dayAppointments = appointments
-    .filter((a) => a.date === selectedDateStr)
+  // Visits on the selected day, by time
+  const dayEntries = entries
+    .filter((e) => e.date === selectedDateStr)
     .sort((a, b) => a.time.localeCompare(b.time));
-
-  // Generate slots
-  const dayOfWeek = new Date(`${selectedDateStr}T00:00:00`).getDay();
-  const isWorkingDay = availability.workingDays.includes(dayOfWeek);
-  const daySlots: Array<{
-    time: string;
-    isBreak: boolean;
-    appointment?: CalendarAppointment;
-  }> = [];
-
-  if (isWorkingDay) {
-    let [hour, minute] = availability.workStart.split(":").map(Number);
-    const [endHour, endMinute] = availability.workEnd.split(":").map(Number);
-
-    while (hour < endHour || (hour === endHour && minute < endMinute)) {
-      const timeStr = `${pad(hour)}:${pad(minute)}`;
-      let isBreak = false;
-      if (
-        availability.breakStart &&
-        availability.breakEnd &&
-        timeStr >= availability.breakStart &&
-        timeStr < availability.breakEnd
-      ) {
-        isBreak = true;
-      }
-
-      const appt = dayAppointments.find((a) => a.time === timeStr);
-      daySlots.push({ time: timeStr, isBreak, appointment: appt });
-
-      minute += availability.slotDuration;
-      while (minute >= 60) {
-        hour++;
-        minute -= 60;
-      }
-    }
-  }
-
-  // Include any appointments outside generated slots
-  dayAppointments.forEach((appt) => {
-    if (!daySlots.find((s) => s.time === appt.time)) {
-      daySlots.push({ time: appt.time, isBreak: false, appointment: appt });
-    }
-  });
-  daySlots.sort((a, b) => a.time.localeCompare(b.time));
 
   const selectedDateLabel = new Intl.DateTimeFormat("en-IN", {
     weekday: "long",
@@ -256,68 +209,59 @@ export function CalendarClient({
           </h2>
 
           <div className="mt-6 space-y-4">
-            {!isWorkingDay ? (
+            {dayEntries.length === 0 ? (
               <p className="py-6 text-center text-sm text-slate-400">
-                Non-working day.
-              </p>
-            ) : daySlots.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-400">
-                No slots available.
+                No visits on this day.
               </p>
             ) : (
-              daySlots.map(({ time, isBreak, appointment: appt }) => (
-                <div key={time} className="flex w-full gap-3 text-left">
+              dayEntries.map((entry) => (
+                <div key={`${entry.type}-${entry.id}`} className="flex w-full gap-3 text-left">
                   <p className="w-14 pt-1 text-xs font-bold text-slate-500">
-                    {formatTime(time)}
+                    {formatTime(entry.time)}
                   </p>
-                  {isBreak ? (
-                    <div className="flex-1 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-sm font-medium text-slate-400 flex items-center justify-center">
-                      Break
+                  <button
+                    onClick={() => setSelected({ id: entry.id, type: entry.type })}
+                    className={`flex min-w-0 flex-1 items-center gap-2 border-l-2 pl-3 transition hover:opacity-70 ${
+                      entry.type === "follow-up" ? "border-blue-400" : "border-brand"
+                    }`}
+                  >
+                    <AppointmentAvatar initials={entry.initials} color={entry.color} size="sm" />
+                    <div className="min-w-0 text-left">
+                      <p className="truncate text-sm font-semibold text-slate-700">
+                        {entry.patient}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-slate-400">
+                        {entry.type === "follow-up" ? `Follow-up · ${entry.reason}` : entry.reason}
+                      </p>
                     </div>
-                  ) : appt ? (
-                    <button
-                      onClick={() => setSelectedId(appt.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2 border-l-2 border-brand pl-3 transition hover:opacity-70"
-                    >
-                      <AppointmentAvatar
-                        initials={appt.initials}
-                        color={appt.color}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-700">
-                          {appt.patient}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-slate-400">
-                          {appt.reason}
-                        </p>
-                      </div>
-                    </button>
-                  ) : (
-                    <div className="flex-1 rounded-xl border border-dashed border-teal-100 bg-teal-50/30 p-3 text-sm font-medium text-teal-600/60 flex items-center justify-center">
-                      Available
-                    </div>
-                  )}
+                  </button>
                 </div>
               ))
             )}
           </div>
 
           <Link
-            href="/bookings"
+            href="/follow-ups?filter=upcoming"
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-50 py-3 text-sm font-bold text-brand hover:bg-teal-100"
           >
             <Clock3 size={16} />
-            View all bookings
+            View upcoming follow-ups
           </Link>
         </aside>
       </div>
 
-      {/* Appointment detail drawer */}
+      {/* Detail drawers */}
       <AppointmentDetail
-        appointmentId={selectedId}
-        onClose={() => setSelectedId(null)}
+        appointmentId={selected?.type === "appointment" ? selected.id : null}
+        onClose={() => setSelected(null)}
       />
+      {selected?.type === "follow-up" && (
+        <FollowUpDetailDrawer
+          followUpId={selected.id}
+          onClose={() => setSelected(null)}
+          onChanged={() => router.refresh()}
+        />
+      )}
     </>
   );
 }

@@ -11,10 +11,10 @@ export async function GET(
 ) {
   const { id } = await params;
   const doctorId = (await getCurrentDoctorId());
-  const patient = getPatientById(doctorId, id);
+  const patient = await getPatientById(doctorId, id);
   if (!patient) {
     return NextResponse.json({ error: "Patient not found." }, { status: 404 });
   }
-  const appointments = getPatientAppointments(doctorId, id);
+  const appointments = await getPatientAppointments(doctorId, id);
   return NextResponse.json({ appointments });
 }

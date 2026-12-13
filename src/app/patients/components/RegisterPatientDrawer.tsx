@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { UserPlus, X } from "lucide-react";
 import type { PatientWithStats } from "@/lib/database/patients";
 import { useToast } from "@/app/components/ToastContext";
+import { Modal } from "@/app/components/Modal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -124,165 +125,150 @@ export function RegisterPatientDrawer({
   };
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-slate-950/30"
-        onClick={handleClose}
-        aria-hidden="true"
-      />
-
-      {/* Drawer */}
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Register new patient"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-white shadow-2xl"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div className="flex items-center gap-2">
-            <UserPlus size={18} className="text-brand" />
-            <h2 className="font-bold text-slate-800">Register Patient</h2>
-          </div>
-          <button
-            onClick={handleClose}
-            aria-label="Close"
-            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
-          >
-            <X size={18} />
-          </button>
+    <Modal label="Register new patient" onClose={handleClose}>
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex items-center gap-2">
+          <UserPlus size={18} className="text-brand" />
+          <h2 className="font-bold text-slate-800">Register Patient</h2>
         </div>
-
-        {/* Form */}
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="flex flex-1 flex-col overflow-hidden"
+        <button
+          onClick={handleClose}
+          aria-label="Close"
+          className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
         >
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-            {/* Name row */}
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label="First name *" error={errors.firstName}>
-                <input
-                  type="text"
-                  value={form.firstName}
-                  onChange={setField("firstName")}
-                  placeholder="e.g. Aarav"
-                  className={inputCls(!!errors.firstName)}
-                  autoComplete="given-name"
-                />
-              </FormField>
-              <FormField label="Last name *" error={errors.lastName}>
-                <input
-                  type="text"
-                  value={form.lastName}
-                  onChange={setField("lastName")}
-                  placeholder="e.g. Mehta"
-                  className={inputCls(!!errors.lastName)}
-                  autoComplete="family-name"
-                />
-              </FormField>
-            </div>
+          <X size={18} />
+        </button>
+      </div>
 
-            <FormField label="Phone *" error={errors.phone}>
-              <input
-                type="tel"
-                value={form.phone}
-                onChange={setField("phone")}
-                placeholder="e.g. +91 98765 42618"
-                className={inputCls(!!errors.phone)}
-                autoComplete="tel"
-              />
-            </FormField>
-
-            <FormField label="Email">
-              <input
-                type="email"
-                value={form.email}
-                onChange={setField("email")}
-                placeholder="optional"
-                className={inputCls(false)}
-                autoComplete="email"
-              />
-            </FormField>
-
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label="Date of birth">
-                <input
-                  type="date"
-                  value={form.dateOfBirth}
-                  onChange={setField("dateOfBirth")}
-                  className={inputCls(false)}
-                />
-              </FormField>
-              <FormField label="Gender">
-                <select
-                  value={form.gender}
-                  onChange={setField("gender")}
-                  className={inputCls(false)}
-                >
-                  <option value="">Select…</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-              </FormField>
-            </div>
-
-            <FormField label="Address">
+      {/* Form */}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex flex-1 flex-col overflow-hidden"
+      >
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {/* Name row */}
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="First name *" error={errors.firstName}>
               <input
                 type="text"
-                value={form.address}
-                onChange={setField("address")}
-                placeholder="optional"
+                value={form.firstName}
+                onChange={setField("firstName")}
+                placeholder="e.g. Aarav"
+                className={inputCls(!!errors.firstName)}
+                autoComplete="given-name"
+              />
+            </FormField>
+            <FormField label="Last name *" error={errors.lastName}>
+              <input
+                type="text"
+                value={form.lastName}
+                onChange={setField("lastName")}
+                placeholder="e.g. Mehta"
+                className={inputCls(!!errors.lastName)}
+                autoComplete="family-name"
+              />
+            </FormField>
+          </div>
+
+          <FormField label="Phone *" error={errors.phone}>
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={setField("phone")}
+              placeholder="e.g. +91 98765 42618"
+              className={inputCls(!!errors.phone)}
+              autoComplete="tel"
+            />
+          </FormField>
+
+          <FormField label="Email">
+            <input
+              type="email"
+              value={form.email}
+              onChange={setField("email")}
+              placeholder="optional"
+              className={inputCls(false)}
+              autoComplete="email"
+            />
+          </FormField>
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Date of birth">
+              <input
+                type="date"
+                value={form.dateOfBirth}
+                onChange={setField("dateOfBirth")}
                 className={inputCls(false)}
-                autoComplete="street-address"
               />
             </FormField>
-
-            <FormField label="Notes">
-              <textarea
-                value={form.notes}
-                onChange={setField("notes")}
-                placeholder="Allergies, conditions, or other notes…"
-                rows={3}
-                className={`${inputCls(false)} resize-none`}
-              />
+            <FormField label="Gender">
+              <select
+                value={form.gender}
+                onChange={setField("gender")}
+                className={inputCls(false)}
+              >
+                <option value="">Select…</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
             </FormField>
-
-            {serverError && (
-              <p
-                role="alert"
-                className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600"
-              >
-                {serverError}
-              </p>
-            )}
           </div>
 
-          {/* Footer */}
-          <div className="border-t border-slate-100 px-6 py-4">
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-60"
-              >
-                {isPending ? "Registering…" : "Register Patient"}
-              </button>
-            </div>
+          <FormField label="Address">
+            <input
+              type="text"
+              value={form.address}
+              onChange={setField("address")}
+              placeholder="optional"
+              className={inputCls(false)}
+              autoComplete="street-address"
+            />
+          </FormField>
+
+          <FormField label="Notes">
+            <textarea
+              value={form.notes}
+              onChange={setField("notes")}
+              placeholder="Allergies, conditions, or other notes…"
+              rows={3}
+              className={`${inputCls(false)} resize-none`}
+            />
+          </FormField>
+
+          {serverError && (
+            <p
+              role="alert"
+              className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600"
+            >
+              {serverError}
+            </p>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-slate-100 px-6 py-4">
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+            >
+              {isPending ? "Registering…" : "Register Patient"}
+            </button>
           </div>
-        </form>
-      </aside>
-    </>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

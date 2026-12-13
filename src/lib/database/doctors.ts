@@ -1,42 +1,23 @@
 import "server-only";
 
-import { getDatabase } from "./db";
+import { query, queryOne } from "./db";
 import type { Doctor } from "./types";
 
-type DoctorRow = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  specialization: string;
-  clinic_name: string;
-  password_hash: string | null;
-};
+const doctorColumns = `id, name, email, phone, specialization, clinic_name AS "clinicName"`;
 
-function toDoctor(row: DoctorRow): Doctor {
-  return {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    phone: row.phone,
-    specialization: row.specialization,
-    clinicName: row.clinic_name,
-  };
-}
-
-export function getDoctorById(id: string): Doctor | null {
-  const row = getDatabase()
-    .prepare("SELECT * FROM doctors WHERE id = ?")
-    .get(id) as DoctorRow | undefined;
-  return row ? toDoctor(row) : null;
+export async function getDoctorById(id: string) {
+  return queryOne<Doctor>(`SELECT ${doctorColumns} FROM doctors WHERE id = $1`, [id]);
 }
 
 /** For sign-in only: includes the password hash. */
-export function getDoctorCredentialsByEmail(email: string) {
-  const row = getDatabase()
-    .prepare("SELECT * FROM doctors WHERE lower(email) = lower(?)")
-    .get(email) as DoctorRow | undefined;
-  return row ? { doctor: toDoctor(row), passwordHash: row.password_hash } : null;
+export async function getDoctorCredentialsByEmail(email: string) {
+  const row = await queryOne<Doctor & { passwordHash: string | null }>(
+    `SELECT ${doctorColumns}, password_hash AS "passwordHash" FROM doctors WHERE lower(email) = lower($1)`,
+    [email],
+  );
+  if (!row) return null;
+  const { passwordHash, ...doctor } = row;
+  return { doctor, passwordHash };
 }
 
 export type UpdateDoctorInput = {
@@ -46,20 +27,12 @@ export type UpdateDoctorInput = {
   clinicName: string;
 };
 
-export function updateDoctorProfile(id: string, input: UpdateDoctorInput) {
-  getDatabase()
-    .prepare(
-      `UPDATE doctors SET name = ?, phone = ?, specialization = ?, clinic_name = ?, updated_at = ?
-       WHERE id = ?`,
-    )
-    .run(
-      input.name,
-      input.phone,
-      input.specialization,
-      input.clinicName,
-      new Date().toISOString(),
-      id,
-    );
+export async function updateDoctorProfile(id: string, input: UpdateDoctorInput) {
+  await query(
+    `UPDATE doctors SET name = $1, phone = $2, specialization = $3, clinic_name = $4, updated_at = now()
+     WHERE id = $5`,
+    [input.name, input.phone, input.specialization, input.clinicName, id],
+  );
   return getDoctorById(id);
 }
 

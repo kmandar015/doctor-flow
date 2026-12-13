@@ -16,7 +16,7 @@ export function AppointmentList({
   appointments,
   upcoming = false,
   onSelect,
-  viewAllHref = "/bookings",
+  viewAllHref = "/calendar",
 }: {
   title: string;
   appointments: Appointment[];

@@ -3,24 +3,24 @@
 import { useState } from "react";
 import { todayISO } from "@/lib/dates";
 import type { FollowUp } from "@/lib/database/types";
-import { formatDate } from "@/lib/appointments/view-models";
+import { formatDate, formatTime } from "@/lib/appointments/view-models";
 import { MoreHorizontal } from "lucide-react";
-import { PatientDetailDrawer } from "@/app/patients/components/PatientDetailDrawer";
+import { FollowUpDetailDrawer } from "./FollowUpDetailDrawer";
+
+type Filter = "today" | "upcoming" | "overdue" | "completed" | "all";
 
 export function FollowUpsClient({
   initialFollowUps,
+  initialFilter = "today",
 }: {
   initialFollowUps: FollowUp[];
+  initialFilter?: Filter;
 }) {
   const [followUps, setFollowUps] = useState<FollowUp[]>(initialFollowUps);
-  const [filter, setFilter] = useState<
-    "today" | "upcoming" | "overdue" | "completed" | "all"
-  >("today");
+  const [filter, setFilter] = useState<Filter>(initialFilter);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(
-    null,
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const fetchFollowUps = async (f: typeof filter) => {
     setIsLoading(true);
@@ -64,7 +64,7 @@ export function FollowUpsClient({
       <section className="mt-5 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
         <div className="hidden grid-cols-[1.5fr_1fr_1.5fr_1fr_36px] gap-4 border-b border-slate-100 px-6 py-4 text-xs font-bold uppercase tracking-wide text-slate-400 lg:grid">
           <span>Patient</span>
-          <span>Date</span>
+          <span>Date &amp; time</span>
           <span>Reason</span>
           <span>Status</span>
           <span />
@@ -100,7 +100,7 @@ export function FollowUpsClient({
               <article
                 key={followUp.id}
                 className="grid cursor-pointer gap-3 px-5 py-4 transition hover:bg-slate-50 lg:grid-cols-[1.5fr_1fr_1.5fr_1fr_36px] lg:items-center lg:gap-4 lg:px-6"
-                onClick={() => setSelectedPatientId(followUp.patientId)}
+                onClick={() => setSelectedId(followUp.id)}
               >
                 <div>
                   <p className="text-sm font-semibold text-slate-700">
@@ -108,7 +108,7 @@ export function FollowUpsClient({
                   </p>
                 </div>
                 <p className="text-sm text-slate-500">
-                  {formatDate(followUp.followUpDate)}
+                  {formatDate(followUp.followUpDate)} · {formatTime(followUp.followUpTime)}
                 </p>
                 <p className="text-sm text-slate-500 truncate">
                   {followUp.reason || "—"}
@@ -142,13 +142,11 @@ export function FollowUpsClient({
         )}
       </section>
 
-      {selectedPatientId && (
-        <PatientDetailDrawer
-          patientId={selectedPatientId}
-          onClose={() => {
-            setSelectedPatientId(null);
-            void fetchFollowUps(filter);
-          }}
+      {selectedId && (
+        <FollowUpDetailDrawer
+          followUpId={selectedId}
+          onClose={() => setSelectedId(null)}
+          onChanged={() => void fetchFollowUps(filter)}
         />
       )}
     </>

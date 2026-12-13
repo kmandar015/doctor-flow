@@ -1,25 +1,51 @@
 import "server-only";
-import { todayISO } from "@/lib/dates";
 
 import { randomUUID } from "node:crypto";
-import { getDatabase } from "./db";
-import type { Appointment, AppointmentSource, AppointmentStatus, Patient } from "./types";
+import { todayISO } from "@/lib/dates";
+import { query, queryOne, type Queryable } from "./db";
+import type { Appointment, Patient } from "./types";
 
-// ─── Row types ────────────────────────────────────────────────────────────────
+// ─── Shared columns ───────────────────────────────────────────────────────────
 
-type PatientRow = {
-  id: string;
-  doctor_id: string;
-  name: string;
-  phone: string;
-  email: string | null;
-  date_of_birth: string | null;
-  gender: string | null;
-  address: string | null;
-  notes: string | null;
-  created_at: string;
-  updated_at: string;
+/** Patient columns for a query that joins patients as `p`, prefixed `p_`. */
+export const PATIENT_COLUMNS = `p.id AS "p_id", p.doctor_id AS "p_doctorId", p.name AS "p_name",
+  p.phone AS "p_phone", p.email AS "p_email", p.date_of_birth AS "p_dateOfBirth",
+  p.gender AS "p_gender", p.address AS "p_address", p.notes AS "p_notes",
+  p.created_at AS "p_createdAt", p.updated_at AS "p_updatedAt"`;
+
+export type PrefixedPatient = {
+  p_id: string;
+  p_doctorId: string;
+  p_name: string;
+  p_phone: string;
+  p_email: string | null;
+  p_dateOfBirth: string | null;
+  p_gender: string | null;
+  p_address: string | null;
+  p_notes: string | null;
+  p_createdAt: string;
+  p_updatedAt: string;
 };
+
+export function patientFromRow(row: PrefixedPatient): Patient {
+  return {
+    id: row.p_id,
+    doctorId: row.p_doctorId,
+    name: row.p_name,
+    phone: row.p_phone,
+    email: row.p_email,
+    dateOfBirth: row.p_dateOfBirth,
+    gender: row.p_gender,
+    address: row.p_address,
+    notes: row.p_notes,
+    createdAt: row.p_createdAt,
+    updatedAt: row.p_updatedAt,
+  };
+}
+
+/** Postgres error code for a broken unique constraint. */
+export const isUniqueViolation = (error: unknown) =>
+  typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 
 export type PatientWithStats = {
   id: string;
@@ -37,102 +63,31 @@ export type PatientWithStats = {
   updatedAt: string;
 };
 
-// ─── Mappers ──────────────────────────────────────────────────────────────────
-
-function toPatient(row: PatientRow): Patient {
-  return {
-    id: row.id,
-    doctorId: row.doctor_id,
-    name: row.name,
-    phone: row.phone,
-    email: row.email,
-    dateOfBirth: row.date_of_birth,
-    gender: row.gender,
-    address: row.address,
-    notes: row.notes,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-type AppointmentRow = {
-  id: string;
-  doctor_id: string;
-  patient_id: string;
-  appointment_date: string;
-  appointment_time: string;
-  reason: string | null;
-  notes: string | null;
-  status: AppointmentStatus;
-  source: AppointmentSource;
-  created_at: string;
-  updated_at: string;
-};
-
-function toAppointment(row: AppointmentRow, patient: Patient): Appointment {
-  return {
-    id: row.id,
-    doctorId: row.doctor_id,
-    patientId: row.patient_id,
-    appointmentDate: row.appointment_date,
-    appointmentTime: row.appointment_time,
-    reason: row.reason,
-    notes: row.notes,
-    status: row.status,
-    source: row.source,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    patient,
-  };
-}
-
 // ─── Queries ──────────────────────────────────────────────────────────────────
 
-/** LIKE pattern; phone-looking searches drop spaces/dashes to match E.164. */
+/** ILIKE pattern; phone-looking searches drop spaces and dashes to match E.164. */
 function searchPattern(search: string) {
-  const term = search.trim();
-  return /^[-+0-9 ()]+$/.test(term)
-    ? `%${term.replace(/[^0-9]/g, "")}%`
-    : `%${term}%`;
+  const term = search.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+  return /^[-+0-9 ()]+$/.test(term) ? `%${term.replace(/[^0-9]/g, "")}%` : `%${term}%`;
 }
 
-export function getPatients(doctorId: string, search?: string): Patient[] {
-  const db = getDatabase();
-  if (search && search.trim()) {
-    const pattern = searchPattern(search);
-    return (
-      db
-        .prepare(
-          `SELECT * FROM patients WHERE doctor_id = ? AND (name LIKE ? OR phone LIKE ?) ORDER BY name`,
-        )
-        .all(doctorId, pattern, pattern) as PatientRow[]
-    ).map(toPatient);
-  }
-  return (
-    db
-      .prepare(`SELECT * FROM patients WHERE doctor_id = ? ORDER BY name`)
-      .all(doctorId) as PatientRow[]
-  ).map(toPatient);
+export async function getPatientById(doctorId: string, id: string) {
+  const row = await queryOne<PrefixedPatient>(
+    `SELECT ${PATIENT_COLUMNS} FROM patients p WHERE p.id = $1 AND p.doctor_id = $2`,
+    [id, doctorId],
+  );
+  return row ? patientFromRow(row) : null;
 }
 
-export function getPatientById(doctorId: string, id: string): Patient | null {
-  const row = getDatabase()
-    .prepare("SELECT * FROM patients WHERE id = ? AND doctor_id = ?")
-    .get(id, doctorId) as PatientRow | undefined;
-  return row ? toPatient(row) : null;
+export async function getPatientByPhone(doctorId: string, phone: string, db: Queryable = { query }) {
+  const [row] = await db.query<PrefixedPatient>(
+    `SELECT ${PATIENT_COLUMNS} FROM patients p WHERE p.phone = $1 AND p.doctor_id = $2`,
+    [phone, doctorId],
+  );
+  return row ? patientFromRow(row) : null;
 }
 
-export function getPatientByPhone(
-  doctorId: string,
-  phone: string,
-): Patient | null {
-  const row = getDatabase()
-    .prepare("SELECT * FROM patients WHERE phone = ? AND doctor_id = ?")
-    .get(phone, doctorId) as PatientRow | undefined;
-  return row ? toPatient(row) : null;
-}
-
-// ─── Create ───────────────────────────────────────────────────────────────────
+// ─── Create / update ──────────────────────────────────────────────────────────
 
 export type CreatePatientInput = {
   name: string;
@@ -144,39 +99,35 @@ export type CreatePatientInput = {
   notes?: string;
 };
 
-export function createPatient(
+/** Throws Error("DUPLICATE_PHONE") when this doctor already has the number. */
+export async function createPatient(
   doctorId: string,
   input: CreatePatientInput,
-): Patient {
-  const db = getDatabase();
-  const existing = db
-    .prepare("SELECT id FROM patients WHERE phone = ? AND doctor_id = ?")
-    .get(input.phone, doctorId);
-  if (existing) {
-    throw new Error("DUPLICATE_PHONE");
-  }
+  db: Queryable = { query },
+): Promise<Patient> {
   const id = randomUUID();
-  const now = new Date().toISOString();
-  db.prepare(
-    `INSERT INTO patients (id, doctor_id, name, phone, email, date_of_birth, gender, address, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    doctorId,
-    input.name,
-    input.phone,
-    input.email ?? null,
-    input.dateOfBirth ?? null,
-    input.gender ?? null,
-    input.address ?? null,
-    input.notes ?? null,
-    now,
-    now,
-  );
-  return getPatientById(doctorId, id)!;
+  try {
+    await db.query(
+      `INSERT INTO patients (id, doctor_id, name, phone, email, date_of_birth, gender, address, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        id,
+        doctorId,
+        input.name,
+        input.phone,
+        input.email ?? null,
+        input.dateOfBirth ?? null,
+        input.gender ?? null,
+        input.address ?? null,
+        input.notes ?? null,
+      ],
+    );
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new Error("DUPLICATE_PHONE");
+    throw error;
+  }
+  return (await getPatientByPhone(doctorId, input.phone, db))!;
 }
-
-// ─── Update ───────────────────────────────────────────────────────────────────
 
 export type UpdatePatientInput = {
   name?: string;
@@ -187,111 +138,86 @@ export type UpdatePatientInput = {
   notes?: string;
 };
 
-export function updatePatient(
-  doctorId: string,
-  id: string,
-  input: UpdatePatientInput,
-): Patient | null {
-  const db = getDatabase();
-  const existing = getPatientById(doctorId, id);
-  if (!existing) return null;
-  const now = new Date().toISOString();
-  db.prepare(
-    `UPDATE patients SET
-      name = COALESCE(?, name),
-      email = CASE WHEN ? IS NOT NULL THEN ? ELSE email END,
-      date_of_birth = CASE WHEN ? IS NOT NULL THEN ? ELSE date_of_birth END,
-      gender = CASE WHEN ? IS NOT NULL THEN ? ELSE gender END,
-      address = CASE WHEN ? IS NOT NULL THEN ? ELSE address END,
-      notes = CASE WHEN ? IS NOT NULL THEN ? ELSE notes END,
-      updated_at = ?
-    WHERE id = ? AND doctor_id = ?`,
-  ).run(
-    input.name ?? null,
-    input.email !== undefined ? input.email : null,
-    input.email !== undefined ? input.email : null,
-    input.dateOfBirth !== undefined ? input.dateOfBirth : null,
-    input.dateOfBirth !== undefined ? input.dateOfBirth : null,
-    input.gender !== undefined ? input.gender : null,
-    input.gender !== undefined ? input.gender : null,
-    input.address !== undefined ? input.address : null,
-    input.address !== undefined ? input.address : null,
-    input.notes !== undefined ? input.notes : null,
-    input.notes !== undefined ? input.notes : null,
-    now,
-    id,
-    doctorId,
+const updatableColumns: Record<keyof UpdatePatientInput, string> = {
+  name: "name",
+  email: "email",
+  dateOfBirth: "date_of_birth",
+  gender: "gender",
+  address: "address",
+  notes: "notes",
+};
+
+/** Updates only the fields given; an empty string clears an optional field. */
+export async function updatePatient(doctorId: string, id: string, input: UpdatePatientInput) {
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  for (const [key, column] of Object.entries(updatableColumns) as Array<[keyof UpdatePatientInput, string]>) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (key === "name" && !value) continue; // a patient always keeps a name
+    values.push(value === "" ? null : value);
+    sets.push(`${column} = $${values.length}`);
+  }
+  values.push(id, doctorId);
+  const rows = await query(
+    `UPDATE patients SET ${[...sets, "updated_at = now()"].join(", ")}
+     WHERE id = $${values.length - 1} AND doctor_id = $${values.length} RETURNING id`,
+    values,
   );
-  return getPatientById(doctorId, id);
+  return rows.length ? getPatientById(doctorId, id) : null;
+}
+
+/** Records that the welcome message went out, so it is sent only once. */
+export async function markPatientWelcomed(doctorId: string, id: string) {
+  await query("UPDATE patients SET welcomed_at = now() WHERE id = $1 AND doctor_id = $2", [id, doctorId]);
 }
 
 // ─── Patient appointments ─────────────────────────────────────────────────────
 
-export function getPatientAppointments(
-  doctorId: string,
-  patientId: string,
-): Appointment[] {
-  const patient = getPatientById(doctorId, patientId);
+export async function getPatientAppointments(doctorId: string, patientId: string): Promise<Appointment[]> {
+  const patient = await getPatientById(doctorId, patientId);
   if (!patient) return [];
-  const rows = getDatabase()
-    .prepare(
-      `SELECT * FROM appointments
-       WHERE doctor_id = ? AND patient_id = ?
-       ORDER BY appointment_date DESC, appointment_time DESC`,
-    )
-    .all(doctorId, patientId) as AppointmentRow[];
-  return rows.map((row) => toAppointment(row, patient));
+  const rows = await query<Omit<Appointment, "patient">>(
+    `SELECT id, doctor_id AS "doctorId", patient_id AS "patientId",
+       appointment_date AS "appointmentDate", appointment_time AS "appointmentTime",
+       reason, notes, status, created_at AS "createdAt", updated_at AS "updatedAt"
+     FROM appointments
+     WHERE doctor_id = $1 AND patient_id = $2
+     ORDER BY appointment_date DESC, appointment_time DESC`,
+    [doctorId, patientId],
+  );
+  return rows.map((row) => ({ ...row, patient }));
 }
 
 // ─── Patients with stats ──────────────────────────────────────────────────────
 
-type PatientWithStatsRow = PatientRow & {
-  total_appointments: number;
-  last_appointment: string | null;
-  next_appointment: string | null;
-};
+const statsQuery = `SELECT p.id, p.name, p.phone, p.email, p.date_of_birth AS "dateOfBirth",
+    p.gender, p.address, p.notes, p.created_at AS "createdAt", p.updated_at AS "updatedAt",
+    COUNT(a.id) AS "totalAppointments",
+    MAX(a.appointment_date) FILTER (WHERE a.appointment_date <= $2 AND a.status <> 'CANCELLED') AS "lastAppointment",
+    MIN(a.appointment_date) FILTER (WHERE a.appointment_date > $2 AND a.status = 'CONFIRMED') AS "nextAppointment"
+  FROM patients p
+  LEFT JOIN appointments a ON a.patient_id = p.id AND a.doctor_id = p.doctor_id
+  WHERE p.doctor_id = $1`;
 
-export function listPatientsWithStats(
-  doctorId: string,
-  search?: string,
-): PatientWithStats[] {
-  const today = todayISO();
-  const searchArg = search && search.trim() ? searchPattern(search) : null;
-  const rows = getDatabase()
-    .prepare(
-      `SELECT p.*,
-        COUNT(a.id) AS total_appointments,
-        MAX(CASE WHEN a.appointment_date <= ? THEN a.appointment_date END) AS last_appointment,
-        MIN(CASE WHEN a.appointment_date > ? AND a.status NOT IN ('CANCELLED', 'REJECTED') THEN a.appointment_date END) AS next_appointment
-      FROM patients p
-      LEFT JOIN appointments a ON a.patient_id = p.id AND a.doctor_id = p.doctor_id
-      WHERE p.doctor_id = ?
-        AND (? IS NULL OR p.name LIKE ? OR p.phone LIKE ?)
-      GROUP BY p.id
-      ORDER BY p.name`,
-    )
-    .all(
-      today,
-      today,
-      doctorId,
-      searchArg,
-      searchArg,
-      searchArg,
-    ) as PatientWithStatsRow[];
+export async function listPatientsWithStats(doctorId: string, search?: string) {
+  const params: unknown[] = [doctorId, todayISO()];
+  let filter = "";
+  if (search?.trim()) {
+    params.push(searchPattern(search));
+    filter = " AND (p.name ILIKE $3 OR p.phone LIKE $3)";
+  }
+  return query<PatientWithStats>(`${statsQuery}${filter} GROUP BY p.id ORDER BY p.name`, params);
+}
 
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    phone: row.phone,
-    email: row.email,
-    dateOfBirth: row.date_of_birth,
-    gender: row.gender,
-    address: row.address,
-    notes: row.notes,
-    totalAppointments: row.total_appointments,
-    lastAppointment: row.last_appointment,
-    nextAppointment: row.next_appointment,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+export async function getPatientWithStats(doctorId: string, id: string) {
+  return queryOne<PatientWithStats>(`${statsQuery} AND p.id = $3 GROUP BY p.id`, [doctorId, todayISO(), id]);
+}
+
+export async function countPatients(doctorId: string) {
+  const row = await queryOne<{ count: number }>(
+    "SELECT COUNT(*) AS count FROM patients WHERE doctor_id = $1",
+    [doctorId],
+  );
+  return row?.count ?? 0;
 }

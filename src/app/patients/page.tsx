@@ -5,7 +5,7 @@ import { PatientsClient } from "./components/PatientsClient";
 export const dynamic = "force-dynamic";
 
 export default async function PatientsPage() {
-  const patients = listPatientsWithStats((await getCurrentDoctorId()));
+  const patients = await listPatientsWithStats(await getCurrentDoctorId());
 
   return (
     <main className="mx-auto max-w-[1500px] px-5 py-8 sm:px-8 lg:px-10">

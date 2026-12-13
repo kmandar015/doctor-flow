@@ -3,7 +3,6 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   CalendarPlus,
   CheckCircle2,
   ChevronDown,
@@ -18,6 +17,7 @@ import {
 } from "@/lib/appointments/view-models";
 import type { PatientWithStats } from "@/lib/database/patients";
 import { useToast } from "./ToastContext";
+import { Modal } from "./Modal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -45,7 +45,6 @@ type Booked = {
   name: string;
   date: string;
   time: string;
-  overlaps: Array<{ name: string; time: string }>;
 };
 
 const GENDERS = ["Male", "Female", "Other"] as const;
@@ -54,8 +53,8 @@ const REASONS = ["Fever", "Consultation", "Follow-up", "Review"] as const;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 /**
- * Books an appointment from the dashboard. Built for a patient standing at
- * the desk: type a phone number or name, pick "Now", book.
+ * Books an appointment from the dashboard, in a centred modal. Built for a
+ * patient standing at the desk: type a phone number or name, pick "Now", book.
  */
 export function NewBookingDrawer({
   open,
@@ -113,7 +112,7 @@ function BookingForm({
         }
       : null,
   );
-  // The same details the WhatsApp assistant asks a new patient for.
+  // A new patient needs a phone, name, age and gender.
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [matches, setMatches] = useState<PatientWithStats[]>([]);
@@ -129,8 +128,6 @@ function BookingForm({
   const [when, setWhen] = useState<When>(preselectedPatient ? "later" : "now");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [slots, setSlots] = useState<string[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
 
   // Details
   const [reason, setReason] = useState("");
@@ -145,13 +142,17 @@ function BookingForm({
     [],
   );
 
-  // A chosen patient may be missing what WhatsApp bookings never asked.
+  // A chosen patient may be missing an age or gender.
   const needsAge = !chosen || !chosen.dateOfBirth;
   const needsGender = !chosen || !chosen.gender;
 
   // ── Patient lookup ────────────────────────────────────────────────────────
 
-  /** Looks up existing patients as the phone or name is typed. */
+  /**
+   * As the phone or name is typed, looks for patients already registered, so
+   * the same person is not added twice. A full phone number that belongs to
+   * one patient picks them straight away.
+   */
   const lookUp = (value: string, minLength: number) => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     const request = ++searchRequest.current;
@@ -196,18 +197,7 @@ function BookingForm({
 
   const pickDate = (value: string) => {
     setDate(value);
-    setTime("");
-    setErrors((prev) => ({ ...prev, date: undefined, time: undefined }));
-    if (!value) {
-      setSlots([]);
-      return;
-    }
-    setLoadingSlots(true);
-    fetch(`/api/availability/slots?date=${value}`)
-      .then((res) => res.json() as Promise<{ slots?: string[] }>)
-      .then((data) => setSlots(data.slots ?? []))
-      .catch(() => setSlots([]))
-      .finally(() => setLoadingSlots(false));
+    setErrors((prev) => ({ ...prev, date: undefined }));
   };
 
   const pickWhen = (value: When) => {
@@ -262,13 +252,11 @@ function BookingForm({
           appointmentTime: when === "later" ? time : undefined,
           reason: reason.trim() || undefined,
           notes: notes.trim() || undefined,
-          source: "DASHBOARD",
         }),
       });
       const data = (await res.json().catch(() => null)) as {
         error?: string;
         appointment?: { appointmentDate: string; appointmentTime: string };
-        overlaps?: Booked["overlaps"];
       } | null;
 
       if (!res.ok || !data?.appointment) {
@@ -276,7 +264,6 @@ function BookingForm({
           data?.error ?? "Could not create appointment. Please try again.";
         setServerError(message);
         showToast(message, "error");
-        if (res.status === 409 && date) pickDate(date); // that slot just went
         return;
       }
 
@@ -291,7 +278,6 @@ function BookingForm({
         name: patient.name,
         date: data.appointment.appointmentDate,
         time: data.appointment.appointmentTime,
-        overlaps: data.overlaps ?? [],
       });
     });
   };
@@ -299,21 +285,7 @@ function BookingForm({
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-slate-950/30"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Drawer */}
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="New booking"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-white shadow-2xl"
-      >
+    <Modal label="New booking" onClose={onClose}>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-2">
@@ -340,7 +312,7 @@ function BookingForm({
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="flex flex-1 flex-col overflow-hidden"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
               {/* ── Patient ── */}
@@ -405,7 +377,9 @@ function BookingForm({
                     </FormField>
 
                     {searching && (
-                      <p className="text-xs text-slate-400">Searching…</p>
+                      <p className="text-xs text-slate-400">
+                        Checking for existing patients…
+                      </p>
                     )}
 
                     {!searching && matches.length > 0 && (
@@ -502,7 +476,7 @@ function BookingForm({
 
                 {when === "now" ? (
                   <p className="mt-2 text-xs text-slate-400">
-                    Booked for today at the current time, even outside your slots.
+                    Booked for today at the current time.
                   </p>
                 ) : (
                   <div className="mt-3 space-y-3">
@@ -527,32 +501,18 @@ function BookingForm({
                       </div>
                     </FormField>
 
-                    {date && (
-                      <FormField label="Time *" error={errors.time}>
-                        {loadingSlots ? (
-                          <p className="text-xs text-slate-400">Loading times…</p>
-                        ) : slots.length === 0 ? (
-                          <p className="text-xs text-slate-400">
-                            No free times on this day.
-                          </p>
-                        ) : (
-                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                            {slots.map((slot) => (
-                              <Chip
-                                key={slot}
-                                selected={time === slot}
-                                onClick={() => {
-                                  setTime(slot);
-                                  setErrors((prev) => ({ ...prev, time: undefined }));
-                                }}
-                              >
-                                {formatTime(slot)}
-                              </Chip>
-                            ))}
-                          </div>
-                        )}
-                      </FormField>
-                    )}
+                    <FormField label="Time *" htmlFor="booking-time" error={errors.time}>
+                      <input
+                        id="booking-time"
+                        type="time"
+                        value={time}
+                        onChange={(e) => {
+                          setTime(e.target.value);
+                          setErrors((prev) => ({ ...prev, time: undefined }));
+                        }}
+                        className={inputCls(!!errors.time)}
+                      />
+                    </FormField>
                   </div>
                 )}
               </fieldset>
@@ -661,8 +621,7 @@ function BookingForm({
             </div>
           </form>
         )}
-      </aside>
-    </>
+    </Modal>
   );
 }
 
@@ -681,7 +640,7 @@ function BookedView({
 }) {
   const day = booked.date === today ? "Today" : formatDate(booked.date);
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
         <div className="flex items-start gap-3 rounded-xl border border-teal-100 bg-teal-50 px-4 py-3">
           <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-brand" />
@@ -695,18 +654,6 @@ function BookedView({
           </div>
         </div>
 
-        {booked.overlaps.length > 0 && (
-          <div className="flex items-start gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">
-            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-            <p>
-              Also booked around this time:{" "}
-              {booked.overlaps
-                .map((o) => `${o.name} at ${formatTime(o.time)}`)
-                .join(", ")}
-              .
-            </p>
-          </div>
-        )}
       </div>
 
       <div className="border-t border-slate-100 px-6 py-4">
@@ -781,7 +728,7 @@ function Chip({
 
 /**
  * A labelled field. With `htmlFor` the label names one input; without it,
- * the label names the group of buttons inside (gender, time slots).
+ * the label names the group of buttons inside (gender).
  */
 function FormField({
   label,

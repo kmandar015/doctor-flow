@@ -1,20 +1,17 @@
 "use client";
 
 import {
-  BarChart3,
   CalendarDays,
   ChevronLeft,
   ClipboardList,
   LayoutDashboard,
   Menu,
-  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   Stethoscope,
   Users,
   X,
-  Clock,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -23,13 +20,9 @@ import type { FrameDoctor } from "./AppFrame";
 
 const items = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-  { label: "Bookings", icon: ClipboardList, href: "/bookings" },
   { label: "Calendar", icon: CalendarDays, href: "/calendar" },
   { label: "Patients", icon: Users, href: "/patients" },
   { label: "Follow-ups", icon: ClipboardList, href: "/follow-ups" },
-  { label: "WhatsApp", icon: MessageCircle, href: "/whatsapp" },
-  { label: "Reports", icon: BarChart3, href: "/reports" },
-  { label: "Availability", icon: Clock, href: "/availability" },
   { label: "My Account", icon: Settings, href: "/account" },
 ];
 

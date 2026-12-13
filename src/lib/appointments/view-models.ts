@@ -1,5 +1,4 @@
 import type { Appointment } from "@/lib/database/types";
-import type { Patient } from "@/app/dashboard/types";
 
 const colors = ["blue", "violet", "green", "peach"] as const;
 
@@ -35,8 +34,7 @@ export type UiAppointment = {
   reason: string;
   time: string;
   date?: string;
-  status: "Pending" | "Confirmed" | "Rejected" | "Completed" | "Cancelled";
-  source: Appointment["source"];
+  status: "Confirmed" | "Completed" | "Cancelled";
   color: (typeof colors)[number];
 };
 
@@ -65,33 +63,5 @@ export function toUiAppointment(appointment: Appointment): UiAppointment {
     status:
       `${appointment.status[0]}${appointment.status.slice(1).toLowerCase()}` as UiAppointment["status"],
     color: deriveColor(appointment.patient.name),
-    source: appointment.source,
-  };
-}
-
-type PatientRow = {
-  id: string;
-  name: string;
-  phone: string;
-  email: string | null;
-  dateOfBirth: string | null;
-  gender: string | null;
-  address: string | null;
-  notes: string | null;
-  lastVisit: string;
-  visits: number;
-};
-
-export function toUiPatient(row: PatientRow): Patient {
-  return {
-    id: row.id,
-    name: row.name,
-    initials: deriveInitials(row.name),
-    age: deriveAge(row.dateOfBirth),
-    gender: (row.gender ?? "Male") as "Male" | "Female",
-    phone: row.phone,
-    lastVisit: formatDate(row.lastVisit),
-    visits: row.visits,
-    color: deriveColor(row.name),
   };
 }

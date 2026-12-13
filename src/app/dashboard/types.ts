@@ -1,4 +1,4 @@
-export type AppointmentStatus = "Pending" | "Confirmed" | "Rejected" | "Completed" | "Cancelled";
+export type AppointmentStatus = "Confirmed" | "Completed" | "Cancelled";
 
 export type Appointment = {
   id: string;
@@ -10,7 +10,6 @@ export type Appointment = {
   date?: string;
   status: AppointmentStatus;
   color: "peach" | "violet" | "blue" | "green";
-  source?: "WHATSAPP" | "DASHBOARD" | "MANUAL";
 };
 
 export type Stat = {
@@ -20,16 +19,4 @@ export type Stat = {
   trend: string;
   icon: "calendar" | "clock" | "check" | "users";
   tone: "teal" | "amber" | "violet" | "blue";
-};
-
-export type Patient = {
-  id: string;
-  name: string;
-  initials: string;
-  age: number;
-  gender: "Female" | "Male";
-  phone: string;
-  lastVisit: string;
-  visits: number;
-  color: "peach" | "violet" | "blue" | "green";
 };

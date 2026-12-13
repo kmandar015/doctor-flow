@@ -11,23 +11,19 @@ import { formatDate, formatTime } from "@/lib/appointments/view-models";
 import { useToast } from "@/app/components/ToastContext";
 import { WhatsAppBubble, type BubbleMessage } from "@/app/components/WhatsAppBubble";
 import { formatPhone } from "@/lib/phone";
-import Link from "next/link";
+import { FollowUpDetailDrawer } from "@/app/follow-ups/components/FollowUpDetailDrawer";
 
 // ─── Status helpers ────────────────────────────────────────────────────────────
 
 const statusBadge: Record<string, string> = {
-  PENDING: "bg-amber-50 text-amber-600",
   CONFIRMED: "bg-emerald-50 text-emerald-600",
   COMPLETED: "bg-slate-100 text-slate-500",
-  REJECTED: "bg-rose-50 text-rose-500",
   CANCELLED: "bg-slate-100 text-slate-500",
 };
 
 const statusLabel: Record<string, string> = {
-  PENDING: "Pending",
   CONFIRMED: "Confirmed",
   COMPLETED: "Completed",
-  REJECTED: "Rejected",
   CANCELLED: "Cancelled",
 };
 
@@ -52,6 +48,7 @@ export function PatientDetailClient({
     string | null
   >(null);
   const [addFollowUpOpen, setAddFollowUpOpen] = useState(false);
+  const [selectedFollowUpId, setSelectedFollowUpId] = useState<string | null>(null);
 
   // Stats
   const total = initialAppointments.length;
@@ -63,7 +60,7 @@ export function PatientDetailClient({
   ).length;
   const upcoming = initialAppointments.filter(
     (a) =>
-      (a.status === "PENDING" || a.status === "CONFIRMED") &&
+      a.status === "CONFIRMED" &&
       a.appointmentDate >= todayISO(),
   ).length;
 
@@ -204,16 +201,18 @@ export function PatientDetailClient({
             ) : (
               <div className="divide-y divide-slate-100">
                 {initialFollowUps.map((followUp) => (
-                  <div
+                  <button
+                    type="button"
                     key={followUp.id}
-                    className="w-full py-3 text-left transition hover:bg-slate-50 first:pt-0 last:pb-0"
+                    onClick={() => setSelectedFollowUpId(followUp.id)}
+                    className="block w-full py-3 text-left transition hover:bg-slate-50 first:pt-0 last:pb-0"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-3">
                           <span className="flex items-center gap-1.5 text-xs text-slate-500">
                             <Calendar size={12} />
-                            {formatDate(followUp.followUpDate)}
+                            {formatDate(followUp.followUpDate)} · {formatTime(followUp.followUpTime)}
                           </span>
                         </div>
                         {followUp.reason && (
@@ -242,7 +241,7 @@ export function PatientDetailClient({
                           : followUp.status}
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -281,16 +280,11 @@ export function PatientDetailClient({
               <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
                 WhatsApp
               </p>
-              <Link
-                href={`/whatsapp?phone=${encodeURIComponent(patient.phone)}`}
-                className="text-xs font-semibold text-brand hover:text-teal-900"
-              >
-                Open chat
-              </Link>
+              <span className="text-xs text-slate-400">{formatPhone(patient.phone)}</span>
             </div>
             {messages.length === 0 ? (
               <p className="py-4 text-center text-sm text-slate-400">
-                No WhatsApp messages yet.
+                No WhatsApp messages sent yet.
               </p>
             ) : (
               <div className="max-h-[420px] space-y-2 overflow-y-auto rounded-xl bg-[#efeae2] p-3">
@@ -308,6 +302,14 @@ export function PatientDetailClient({
         <AppointmentDetail
           appointmentId={selectedAppointmentId}
           onClose={() => setSelectedAppointmentId(null)}
+        />
+      )}
+
+      {selectedFollowUpId && (
+        <FollowUpDetailDrawer
+          followUpId={selectedFollowUpId}
+          onClose={() => setSelectedFollowUpId(null)}
+          onChanged={() => router.refresh()}
         />
       )}
 

@@ -5,22 +5,31 @@ export type BubbleMessage = {
   direction: "IN" | "OUT";
   kind: string;
   body: string;
-  status: "RECEIVED" | "SENT" | "FAILED" | "SIMULATED";
+  status: "RECEIVED" | "SENT" | "DELIVERED" | "READ" | "FAILED" | "SIMULATED";
   error?: string | null;
   createdAt: string;
 };
 
 const kindLabel: Record<string, string> = {
-  BOOKING_REQUESTED: "Booking request",
-  APPOINTMENT_CONFIRMED: "Confirmation",
-  APPOINTMENT_REJECTED: "Declined",
-  APPOINTMENT_CANCELLED: "Cancellation",
-  APPOINTMENT_RESCHEDULED: "Rescheduled",
-  APPOINTMENT_COMPLETED: "Thank you",
-  APPOINTMENT_REMINDER: "Reminder",
-  FOLLOW_UP_SCHEDULED: "Follow-up",
-  FOLLOW_UP_REMINDER: "Follow-up reminder",
   WELCOME: "Welcome",
+  APPOINTMENT_SCHEDULED: "Appointment booked",
+  APPOINTMENT_RESCHEDULED: "Appointment moved",
+  APPOINTMENT_CANCELLED: "Appointment cancelled",
+  APPOINTMENT_REMINDER: "Appointment reminder",
+  FOLLOW_UP_SCHEDULED: "Follow-up",
+  FOLLOW_UP_RESCHEDULED: "Follow-up moved",
+  FOLLOW_UP_CANCELLED: "Follow-up cancelled",
+  FOLLOW_UP_REMINDER: "Follow-up reminder",
+  AUTO_REPLY: "Auto-reply",
+};
+
+const statusText: Record<BubbleMessage["status"], string> = {
+  RECEIVED: "",
+  SENT: " · sent",
+  DELIVERED: " · delivered",
+  READ: " · read",
+  FAILED: " · not delivered",
+  SIMULATED: " · demo",
 };
 
 /** WhatsApp-style *bold* inside a message. */
@@ -69,12 +78,7 @@ export function WhatsAppBubble({
           title={message.error ?? undefined}
         >
           {timeFormat.format(new Date(message.createdAt))}
-          {outgoing &&
-            (message.status === "FAILED"
-              ? " · not delivered"
-              : message.status === "SIMULATED"
-                ? " · demo"
-                : " · sent")}
+          {outgoing && statusText[message.status]}
         </p>
       </div>
     </div>

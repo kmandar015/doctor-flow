@@ -34,8 +34,8 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local SQLite database (seeded automatically on first run; holds patient data)
-/data/*.sqlite*
+# local development database (PGlite, seeded on first run; holds patient data)
+/data/
 
 # vercel
 .vercel

@@ -5,7 +5,7 @@ import { CalendarPlus } from "lucide-react";
 import { NewBookingDrawer } from "./NewBookingDrawer";
 
 /**
- * One booking drawer for the whole dashboard. Any page opens it with
+ * One booking modal for the whole dashboard. Any page opens it with
  * <NewBookingButton />, and the "N" key opens it from anywhere.
  */
 const NewBookingContext = createContext<(() => void) | null>(null);

@@ -1,25 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentDoctorId } from "@/lib/database/auth";
-import { normalizePhone } from "@/lib/phone";
-import {
-  createAppointment,
-  findNearbyAppointments,
-  listAppointments,
-} from "@/lib/database/appointments";
-import { getDoctorAvailability } from "@/lib/database/availability";
+import { createAppointment, listAppointments } from "@/lib/database/appointments";
+import { appointmentStatuses, type AppointmentStatus } from "@/lib/database/types";
 import { currentTimeHHMM, todayISO } from "@/lib/dates";
-import { notifyBookedByClinic } from "@/lib/whatsapp/notify";
-import {
-  appointmentSources,
-  appointmentStatuses,
-  type AppointmentSource,
-  type AppointmentStatus,
-} from "@/lib/database/types";
+import { normalizePhone } from "@/lib/phone";
+import { notifyAppointmentScheduled, notifyWelcome } from "@/lib/whatsapp/notify";
 
 export const runtime = "nodejs";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+const genders = ["Male", "Female", "Other"];
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -31,14 +22,11 @@ export async function GET(request: NextRequest) {
     (status && !appointmentStatuses.includes(status as AppointmentStatus)) ||
     [date, from, to].some((value) => value && !datePattern.test(value))
   ) {
-    return NextResponse.json(
-      { error: "Invalid appointment filter." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid appointment filter." }, { status: 400 });
   }
   return NextResponse.json({
-    appointments: listAppointments((await getCurrentDoctorId()), {
-      status: status as AppointmentStatus | undefined,
+    appointments: await listAppointments(await getCurrentDoctorId(), {
+      status: (status as AppointmentStatus | null) ?? undefined,
       date: date ?? undefined,
       from: from ?? undefined,
       to: to ?? undefined,
@@ -51,122 +39,80 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
-  if (!body || typeof body !== "object")
-    return NextResponse.json(
-      { error: "Invalid appointment request." },
-      { status: 400 },
-    );
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid appointment request." }, { status: 400 });
+  }
   const input = body as {
-    patient?: {
-      name?: unknown;
-      phone?: unknown;
-      email?: unknown;
-      dateOfBirth?: unknown;
-      gender?: unknown;
-    };
+    patient?: { name?: unknown; phone?: unknown; email?: unknown; dateOfBirth?: unknown; gender?: unknown };
     appointmentDate?: unknown;
     appointmentTime?: unknown;
     reason?: unknown;
     notes?: unknown;
-    source?: unknown;
     walkIn?: unknown;
   };
   const patient = input.patient;
   // A walk-in is booked at the clinic's current date and time.
   const walkIn = input.walkIn === true;
-  if (walkIn) {
-    input.appointmentDate = todayISO();
-    input.appointmentTime = currentTimeHHMM();
-  }
+  const date = walkIn ? todayISO() : input.appointmentDate;
+  const time = walkIn ? currentTimeHHMM() : input.appointmentTime;
+  const text = (value: unknown, max = 500) =>
+    typeof value === "string" ? value.trim().slice(0, max) || undefined : undefined;
+
   if (
     !patient ||
     typeof patient.name !== "string" ||
     !patient.name.trim() ||
     typeof patient.phone !== "string" ||
     !normalizePhone(patient.phone) ||
-    typeof input.appointmentDate !== "string" ||
-    !datePattern.test(input.appointmentDate) ||
-    typeof input.appointmentTime !== "string" ||
-    !timePattern.test(input.appointmentTime) ||
-    (input.source &&
-      !appointmentSources.includes(input.source as AppointmentSource))
+    typeof date !== "string" ||
+    !datePattern.test(date) ||
+    typeof time !== "string" ||
+    !timePattern.test(time)
   ) {
     return NextResponse.json(
-      {
-        error:
-          "Patient name, a valid phone number, a valid date, and a valid time are required.",
-      },
+      { error: "Patient name, a valid phone number, a valid date, and a valid time are required." },
       { status: 400 },
     );
   }
-  const text = (value: unknown) =>
-    typeof value === "string" ? value.trim() || undefined : undefined;
-  const source = (input.source as AppointmentSource | undefined) ?? "MANUAL";
+  const dateOfBirth = text(patient.dateOfBirth);
+  const gender = text(patient.gender);
+  if ((dateOfBirth && !datePattern.test(dateOfBirth)) || (gender && !genders.includes(gender))) {
+    return NextResponse.json({ error: "Invalid age or gender." }, { status: 400 });
+  }
+
   try {
     const doctorId = await getCurrentDoctorId();
-    const appointment = createAppointment(doctorId, {
+    const { appointment, newPatient } = await createAppointment(doctorId, {
       patient: {
-        name: patient.name.trim(),
+        name: patient.name.trim().slice(0, 200),
         phone: normalizePhone(patient.phone)!,
-        email: text(patient.email),
-        dateOfBirth: text(patient.dateOfBirth),
-        gender: text(patient.gender),
+        email: text(patient.email, 200),
+        dateOfBirth,
+        gender,
       },
-      appointmentDate: input.appointmentDate,
-      appointmentTime: input.appointmentTime,
+      appointmentDate: date,
+      appointmentTime: time,
       reason: text(input.reason),
-      notes: text(input.notes),
-      source,
-      // The doctor booked it, so there is nothing left to accept.
-      status: source === "WHATSAPP" ? "PENDING" : "CONFIRMED",
+      notes: text(input.notes, 1000),
       walkIn,
     });
-    const overlaps = walkIn
-      ? findNearbyAppointments(
-          doctorId,
-          appointment.appointmentDate,
-          appointment.appointmentTime,
-          getDoctorAvailability(doctorId)?.slotDuration ?? 30,
-          appointment.id,
-        )
-      : [];
-    if (appointment.status === "CONFIRMED") {
-      await notifyBookedByClinic(appointment, { walkIn });
-    }
-    return NextResponse.json({ appointment, overlaps }, { status: 201 });
+    if (newPatient) await notifyWelcome(newPatient);
+    // A walk-in is already at the clinic: no booking message needed.
+    if (!walkIn) await notifyAppointmentScheduled(appointment);
+    return NextResponse.json({ appointment, newPatient: !!newPatient }, { status: 201 });
   } catch (error: unknown) {
-    if (error instanceof Error) {
-      if (error.message === "CONFLICT") {
-        return NextResponse.json(
-          {
-            error:
-              "This time slot is already booked. Please choose another time.",
-          },
-          { status: 409 },
-        );
-      }
-      if (
-        ["PAST", "NON_WORKING_DAY", "OUTSIDE_HOURS", "BREAK"].includes(
-          error.message,
-        )
-      ) {
-        return NextResponse.json(
-          {
-            error:
-              "This time slot is outside your working hours or is invalid.",
-          },
-          { status: 400 },
-        );
-      }
+    if (error instanceof Error && error.message === "CONFLICT") {
+      return NextResponse.json(
+        { error: "Another patient is already booked at this time. Please choose another time." },
+        { status: 409 },
+      );
     }
-    return NextResponse.json(
-      { error: "An unexpected error occurred." },
-      { status: 500 },
-    );
+    if (error instanceof Error && error.message === "PAST") {
+      return NextResponse.json({ error: "This time has already passed. Pick a later time." }, { status: 400 });
+    }
+    console.error("Create appointment failed:", error);
+    return NextResponse.json({ error: "An unexpected error occurred." }, { status: 500 });
   }
 }

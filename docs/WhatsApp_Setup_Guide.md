@@ -1,114 +1,113 @@
 # WhatsApp Setup Guide (Meta WhatsApp Cloud API)
 
-DoctorFlow talks to patients through Meta's **WhatsApp Cloud API**. It is Meta's own
-service, so there is no middleman fee, and it comes with a **free test number** that is
-enough for a client demo.
+DoctorFlow sends patients **notifications only**. Patients don't book or chat on WhatsApp.
 
-Until this is set up, the app runs in **demo mode** (`WHATSAPP_PROVIDER=simulated`):
-nothing is sent to real phones, and you play patients from the **WhatsApp** page.
+| When | What the patient gets | Template |
+|---|---|---|
+| The doctor adds a new patient (or books one whose number is new) | "Hi Aarav, welcome to Meera Care Clinic! …" | `patient_welcome` |
+| The doctor books an appointment or sets a follow-up | "…your follow-up visit with Dr. Meera Shah is scheduled for Tue, 15 Dec at 4:30 pm…" | `visit_scheduled` |
+| The doctor changes the date or time | "…has been moved to …" | `visit_rescheduled` |
+| The doctor cancels it | "…has been cancelled…" | `visit_cancelled` |
+| The day before, sent by the reminder job | "Reminder: … is tomorrow, …" | `visit_reminder` |
+| The patient writes to the number | One auto-reply a day: "This number only sends appointment updates … please call <clinic phone>." | free text |
 
----
-
-## What you need
-
-- A Facebook account (to create a Meta developer account)
-- 15–20 minutes
-- The phone(s) you will demo from, with WhatsApp installed (up to 5 test numbers)
-- A tunnel so Meta can reach your laptop: [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (free, no account needed) or ngrok
+Until this is set up, the app runs in **demo mode** (`WHATSAPP_PROVIDER=simulated`). Nothing is sent, and each message is saved and shown on the patient's page marked "demo".
 
 ---
 
-## 1. Create the Meta app
+## Why templates
 
-1. Go to <https://developers.facebook.com/apps> and click **Create app**.
-2. Use case: **Other** → type **Business** → give it a name (e.g. "DoctorFlow").
-3. On the app dashboard, find **WhatsApp** and click **Set up**.
-   Meta creates a test WhatsApp Business Account and a **test phone number** for you.
+WhatsApp only lets a business send **free text within 24 hours of the patient's last message**. Our patients never write first, so every message must be a **template that Meta has approved**. The texts live in [`src/lib/whatsapp/templates.ts`](../src/lib/whatsapp/templates.ts). The names and bodies in Meta must match that file exactly.
 
-## 2. Add the phones you will demo with
+## 1. Create the Meta app (about 15 minutes)
 
-1. Open **WhatsApp → API Setup**.
-2. Under **To**, click **Manage phone number list** and add your number (and the client's).
-   Each number gets a verification code on WhatsApp. Up to 5 numbers.
+1. Go to <https://developers.facebook.com/apps> → **Create app**.
+2. Choose the **Connect on WhatsApp** use case (older screens: type **Business**, then **WhatsApp → Set up**).
+3. Meta creates a test WhatsApp Business Account and a **test phone number**.
+4. **WhatsApp → API Setup → To → Manage phone number list**: add up to 5 phones for testing. Each gets a code on WhatsApp.
+
+## 2. Create the 5 templates
+
+In **WhatsApp Manager → Message templates → Create template**, create each template with:
+- category **Utility**
+- language **English** (or the one in `WHATSAPP_TEMPLATE_LANGUAGE`)
+- the body below, copied exactly
+
+When Meta asks for samples, use the example values given with each template.
+
+| Name | Body | Sample values |
+|---|---|---|
+| `patient_welcome` | `Hi {{1}}, welcome to {{2}}! We will send your appointment and follow-up updates on this number. Please save it.` | Aarav · Meera Care Clinic |
+| `visit_scheduled` | `Hi {{1}}, your {{2}} with {{3}} is scheduled for {{4}} at {{5}}. Please arrive 10 minutes early.` | Aarav · follow-up visit · Dr. Meera Shah, Meera Care Clinic · Tue, 15 Dec · 4:30 pm |
+| `visit_rescheduled` | `Hi {{1}}, your {{2}} with {{3}} has been moved to {{4}} at {{5}}.` | Aarav · appointment · Dr. Meera Shah, Meera Care Clinic · Wed, 16 Dec · 11:00 am |
+| `visit_cancelled` | `Hi {{1}}, your {{2}} with {{3}} on {{4}} at {{5}} has been cancelled. Please contact the clinic if you need a new time.` | Aarav · appointment · Dr. Meera Shah, Meera Care Clinic · Tue, 15 Dec · 4:30 pm |
+| `visit_reminder` | `Reminder: Hi {{1}}, your {{2}} with {{3}} is tomorrow, {{4}} at {{5}}.` | Aarav · follow-up visit · Dr. Meera Shah, Meera Care Clinic · Tue, 15 Dec · 4:30 pm |
+
+Approval usually takes minutes to a few hours. Until a template is approved, sends that use it show as **not delivered** on the patient's page, with Meta's reason when you hover.
+
+> The test number can also use Meta's built-in `hello_world` template. Ours still need approval, even on the test number.
 
 ## 3. Copy the IDs and secrets
 
-| Value | Where | `.env.local` key |
+| Value | Where | Environment variable |
 |---|---|---|
-| Phone number ID | WhatsApp → API Setup (under the test number) | `WHATSAPP_PHONE_NUMBER_ID` |
-| Test number (display) | WhatsApp → API Setup | `NEXT_PUBLIC_WHATSAPP_NUMBER` |
-| App secret | App settings → Basic → App secret → Show | `WHATSAPP_APP_SECRET` |
+| Phone number ID | WhatsApp → API Setup | `WHATSAPP_PHONE_NUMBER_ID` |
+| Number as patients see it | WhatsApp → API Setup | `NEXT_PUBLIC_WHATSAPP_NUMBER` |
+| App secret | App settings → Basic → App secret | `WHATSAPP_APP_SECRET` |
 | Access token | see below | `WHATSAPP_ACCESS_TOKEN` |
-| Verify token | any string you make up | `WHATSAPP_VERIFY_TOKEN` |
+| Verify token | any long string you make up | `WHATSAPP_VERIFY_TOKEN` |
 
-**Access token.** The token on the API Setup page **expires after 24 hours**, fine for a
-first test. For the demo day, make a permanent one:
+**Access token.** The token on the API Setup page **expires after 24 hours**. For production, make a permanent one:
 
-1. <https://business.facebook.com/settings> → **Users → System users** → **Add** (role: Admin).
-2. **Assign assets**: your app (full control) and the WhatsApp account (full control).
-3. **Generate new token** → choose your app → expiry **Never** → permissions
-   `whatsapp_business_messaging` and `whatsapp_business_management`.
+1. <https://business.facebook.com/settings> → **Users → System users** → **Add** (role Admin).
+2. **Assign assets**: the app and the WhatsApp account, both with full control.
+3. **Generate new token** for the app:
+   - expiry **Never**
+   - permissions `whatsapp_business_messaging` and `whatsapp_business_management`
 
-## 4. Put them in `.env.local`
+Then set `WHATSAPP_PROVIDER=meta` and restart the app. **My account** should say "Sending from …".
 
-```
-WHATSAPP_PROVIDER=meta
-WHATSAPP_ACCESS_TOKEN=...
-WHATSAPP_PHONE_NUMBER_ID=...
-WHATSAPP_APP_SECRET=...
-WHATSAPP_VERIFY_TOKEN=pick-any-long-string
-NEXT_PUBLIC_WHATSAPP_NUMBER=+1 555 ...
-```
+## 4. Connect the webhook
 
-Restart the app (`npm run dev`, or `npm run build && npm start`).
-**My account** should now say "Connected to WhatsApp".
-
-## 5. Give Meta a public URL (tunnel)
-
-```bash
-cloudflared tunnel --url http://localhost:3000
-```
-
-It prints an address like `https://random-words.trycloudflare.com`. It changes each time
-you start the tunnel, so repeat step 6 whenever it changes.
-
-## 6. Connect the webhook
+The webhook is not needed to send messages. It brings back two things:
+- **delivery ticks**: sent, delivered, read and not delivered show on each message
+- **patient replies**: each one is saved, and the patient gets the auto-reply
 
 1. Meta app → **WhatsApp → Configuration → Webhook → Edit**.
-2. Callback URL: `https://<your-tunnel>/api/whatsapp/webhook`
-3. Verify token: the same `WHATSAPP_VERIFY_TOKEN` as in `.env.local`.
-4. **Verify and save**, then under **Webhook fields** subscribe to **messages**.
+2. Callback URL: `https://<your-domain>/api/whatsapp/webhook`. On a laptop, use `cloudflared tunnel --url http://localhost:3000` to get a temporary address.
+3. Verify token: the same value as `WHATSAPP_VERIFY_TOKEN`.
+4. **Verify and save**, then subscribe to the **messages** field.
+5. If messages only appear in Meta's "Test webhooks" view, the app is not subscribed to the WhatsApp account. Fix it once with:
+   `POST https://graph.facebook.com/v23.0/<WABA_ID>/subscribed_apps` and the access token.
 
-## 7. Try it
+In production, requests without a valid `X-Hub-Signature-256` are refused. `WHATSAPP_APP_SECRET` is required there.
 
-From a phone you added in step 2, send **Hi** to the test number. The assistant replies
-with the menu. Book an appointment, and it appears in **Pending requests** on the
-dashboard within 15 seconds. Accept it there, and the patient gets the confirmation on
-WhatsApp.
+## 5. Try it
+
+1. Add a patient using a phone number from step 1. It should get the welcome message.
+2. Set a follow-up for that patient. It should get the "scheduled" message.
+
+Both messages show on the patient's page, with their delivery status.
 
 ---
 
-## Rules worth knowing
+## Going live with the clinic's own number
 
-- **The patient writes first.** WhatsApp lets a business reply freely for **24 hours**
-  after the patient's last message. For the demo, have the client send "Hi" first.
-- **Reminders after 24 hours** need a message **template** approved by Meta.
-  WhatsApp → Message templates → create a **Utility** template, e.g. named
-  `doctorflow_update`, body `Update from your clinic: {{1}}`. Then set
-  `WHATSAPP_REMINDER_TEMPLATE=doctorflow_update`. DoctorFlow uses it automatically when a
-  normal message is refused for being outside the window.
-- **Messages that fail** are shown as "not delivered" in the chat, with Meta's reason on
-  hover. Common causes: an expired token, or a recipient not on the test list.
+1. Verify the business in Meta Business Manager (business documents).
+2. Add the clinic's number to the WhatsApp account. It must **not** be active on the normal WhatsApp app, or it has to be moved off it first.
+3. Get the display name approved and add a payment method.
+4. Create the 5 templates on that account. Templates belong to the WhatsApp account, not to the number.
+5. Change `WHATSAPP_PHONE_NUMBER_ID` and `NEXT_PUBLIC_WHATSAPP_NUMBER`. Nothing else changes.
 
-## Going live with the client's own number
+**Cost:**
+- Meta charges per **utility template** message. In India this is a fraction of a rupee each.
+- The auto-reply is free, because it answers the patient's own message.
+- Check Meta's current "WhatsApp Business Platform pricing" before quoting a clinic.
 
-1. Verify the client's business in Meta Business Manager (business documents).
-2. Add the clinic's phone number to the WhatsApp account. It must **not** be in use on
-   the normal WhatsApp app (or it has to be moved off it first).
-3. Get the display name approved, add a payment method, create the reminder template.
-4. Swap `WHATSAPP_PHONE_NUMBER_ID` and `NEXT_PUBLIC_WHATSAPP_NUMBER`. Nothing else changes.
+## Without Meta directly
 
-**Cost:** conversations the patient starts are free to answer. Business-initiated
-messages outside the 24-hour window (mostly reminders) are charged per message by Meta.
-Utility messages in India cost a fraction of a rupee each. Check Meta's current rate card
-("WhatsApp Business Platform pricing") before quoting the client.
+Any official **WhatsApp Business Solution Provider (BSP)** sends the same approved templates through a simpler dashboard and INR billing. Examples: Interakt, AiSensy, WATI, Gupshup, MSG91, Twilio.
+
+They usually charge a platform fee on top of Meta's rate. Switching means rewriting `callMeta()` in [`src/lib/whatsapp/client.ts`](../src/lib/whatsapp/client.ts) for the provider's send-template API. The rest of the app stays the same.
+
+Avoid unofficial "WhatsApp Web" libraries (Baileys, whatsapp-web.js). They break WhatsApp's terms, and the clinic's number can be banned.

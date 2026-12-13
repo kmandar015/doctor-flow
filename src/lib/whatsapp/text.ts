@@ -14,5 +14,3 @@ export function friendlyDate(isoDate: string) {
 
 /** "14:30" -> "2:30 pm" */
 export const friendlyTime = (time: string) => formatTime(time);
-
-export const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

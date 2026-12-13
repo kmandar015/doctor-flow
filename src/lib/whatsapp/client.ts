@@ -3,24 +3,16 @@ import "server-only";
 import { toWhatsAppId } from "@/lib/phone";
 import { getWhatsAppConfig } from "./config";
 import { logMessage, type MessageKind } from "./messages";
+import { renderTemplate, type TemplateName } from "./templates";
 
 type SendOptions = {
   doctorId: string;
   kind: MessageKind;
   appointmentId?: string | null;
   followUpId?: string | null;
-  /**
-   * Business-initiated messages (reminders, status updates) may fall outside
-   * WhatsApp's 24-hour window; they retry with the approved template if one
-   * is configured.
-   */
-  allowTemplateFallback?: boolean;
 };
 
 export type SendResult = { ok: boolean; status: "SENT" | "FAILED" | "SIMULATED"; error?: string };
-
-// Meta error code for "more than 24 hours since the customer last replied".
-const OUTSIDE_WINDOW_CODE = 131047;
 
 async function callMeta(payload: Record<string, unknown>) {
   const config = getWhatsAppConfig();
@@ -48,77 +40,74 @@ async function callMeta(payload: Record<string, unknown>) {
   };
 }
 
-/**
- * Sends a text message to a patient and records it in the message log.
- * Never throws: a WhatsApp failure must not undo the doctor's action.
- */
-export async function sendWhatsAppText(
+/** Sends, then records the result in the message log. Never throws. */
+async function deliver(
   phone: string,
   body: string,
+  payload: Record<string, unknown>,
   options: SendOptions,
 ): Promise<SendResult> {
-  const config = getWhatsAppConfig();
-  const base = {
-    doctorId: options.doctorId,
-    phone,
-    direction: "OUT" as const,
-    kind: options.kind,
-    body,
-    appointmentId: options.appointmentId,
-    followUpId: options.followUpId,
-  };
+  const base = { ...options, phone, direction: "OUT" as const, body };
 
-  if (config.mode === "simulated") {
-    logMessage({ ...base, status: "SIMULATED" });
+  if (getWhatsAppConfig().mode === "simulated") {
+    await logMessage({ ...base, status: "SIMULATED" });
     return { ok: true, status: "SIMULATED" };
   }
 
+  let result: { ok: boolean; id?: string | null; code?: number; error?: string };
   try {
-    let result = await callMeta({
-      to: toWhatsAppId(phone),
-      type: "text",
-      text: { body, preview_url: false },
+    result = await callMeta({ to: toWhatsAppId(phone), ...payload });
+  } catch (error) {
+    result = { ok: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+
+  try {
+    await logMessage({
+      ...base,
+      status: result.ok ? "SENT" : "FAILED",
+      providerMessageId: result.id,
+      error: result.error,
     });
-
-    if (
-      !result.ok &&
-      result.code === OUTSIDE_WINDOW_CODE &&
-      options.allowTemplateFallback &&
-      config.reminderTemplate
-    ) {
-      result = await callMeta({
-        to: toWhatsAppId(phone),
-        type: "template",
-        template: {
-          name: config.reminderTemplate,
-          language: { code: config.templateLanguage },
-          components: [
-            {
-              type: "body",
-              // Template values may not contain line breaks or runs of spaces.
-              parameters: [
-                {
-                  type: "text",
-                  text: body.replace(/\s*\n+\s*/g, " · ").replace(/ {2,}/g, " ").slice(0, 1000),
-                },
-              ],
-            },
-          ],
-        },
-      });
-    }
-
-    if (result.ok) {
-      logMessage({ ...base, status: "SENT", providerMessageId: result.id });
-      return { ok: true, status: "SENT" };
-    }
-    logMessage({ ...base, status: "FAILED", error: result.error });
+  } catch (error) {
+    console.error("Could not log WhatsApp message:", error);
+  }
+  if (!result.ok) {
     console.error("WhatsApp send failed:", result.code, result.error);
     return { ok: false, status: "FAILED", error: result.error };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logMessage({ ...base, status: "FAILED", error: message });
-    console.error("WhatsApp send failed:", message);
-    return { ok: false, status: "FAILED", error: message };
   }
+  return { ok: true, status: "SENT" };
+}
+
+/**
+ * Sends an approved template (see templates.ts). Used for everything the
+ * clinic starts: a failure is logged and never undoes the doctor's action.
+ */
+export function sendTemplate(phone: string, template: TemplateName, params: string[], options: SendOptions) {
+  return deliver(
+    phone,
+    renderTemplate(template, params),
+    {
+      type: "template",
+      template: {
+        name: template,
+        language: { code: getWhatsAppConfig().templateLanguage },
+        components: [
+          {
+            type: "body",
+            // Template values may not contain line breaks, tabs or 4+ spaces.
+            parameters: params.map((text) => ({
+              type: "text",
+              text: text.replace(/\s+/g, " ").trim().slice(0, 200) || "-",
+            })),
+          },
+        ],
+      },
+    },
+    options,
+  );
+}
+
+/** Free text. WhatsApp allows it only within 24 h of the patient's last message. */
+export function sendText(phone: string, body: string, options: SendOptions) {
+  return deliver(phone, body, { type: "text", text: { body, preview_url: false } }, options);
 }

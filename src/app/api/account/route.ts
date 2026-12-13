@@ -5,7 +5,7 @@ import { getDoctorById, updateDoctorProfile } from "@/lib/database/doctors";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const doctor = getDoctorById(await getCurrentDoctorId());
+  const doctor = await getDoctorById(await getCurrentDoctorId());
   return doctor
     ? NextResponse.json({ doctor })
     : NextResponse.json({ error: "Doctor not found." }, { status: 404 });
@@ -38,7 +38,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const doctor = updateDoctorProfile(await getCurrentDoctorId(), {
+  const doctor = await updateDoctorProfile(await getCurrentDoctorId(), {
     name,
     phone,
     specialization,

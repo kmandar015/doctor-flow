@@ -1,11 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import {
-  getPatientById,
-  listPatientsWithStats,
-  getPatientAppointments,
-} from "@/lib/database/patients";
+import { getPatientAppointments, getPatientById } from "@/lib/database/patients";
 import { getCurrentDoctorId } from "@/lib/database/auth";
 import { AppointmentAvatar } from "@/app/dashboard/components/AppointmentAvatar";
 import {
@@ -25,16 +21,18 @@ export default async function PatientDetailPage({
   const { id } = await params;
   const doctorId = (await getCurrentDoctorId());
 
-  const patient = getPatientById(doctorId, id);
+  const patient = await getPatientById(doctorId, id);
   if (!patient) notFound();
 
-  // Get patient with stats for the header badge (patient is non-null here)
-  const withStats = listPatientsWithStats(doctorId).find((p) => p.id === id);
-  const appointments = getPatientAppointments(doctorId, id);
+  const [appointments, followUps, messages] = await Promise.all([
+    getPatientAppointments(doctorId, id),
+    getPatientFollowUps(doctorId, id),
+    listMessagesForPatient(doctorId, id),
+  ]);
 
   const initials = deriveInitials(patient.name);
   const color = deriveColor(patient.name);
-  const totalAppointments = withStats?.totalAppointments ?? 0;
+  const totalAppointments = appointments.length;
 
   return (
     <main className="mx-auto max-w-[900px] px-5 py-8 sm:px-8 lg:px-10">
@@ -73,8 +71,8 @@ export default async function PatientDetailPage({
       <PatientDetailClient
         patient={patient}
         initialAppointments={appointments}
-        initialFollowUps={getPatientFollowUps(doctorId, id)}
-        messages={listMessagesForPatient(doctorId, id)}
+        initialFollowUps={followUps}
+        messages={messages}
       />
     </main>
   );

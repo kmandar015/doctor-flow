@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 async function getFrameDoctor(): Promise<FrameDoctor | null> {
   const doctorId = await getSessionDoctorId();
-  const doctor = doctorId ? getDoctorById(doctorId) : null;
+  const doctor = doctorId ? await getDoctorById(doctorId) : null;
   return doctor
     ? {
         name: doctor.name,

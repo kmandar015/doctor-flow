@@ -11,7 +11,7 @@
       "type": "string"
     },
     {
-      "key": "pendingId",
+      "key": "appointmentId",
       "value": "appointment-priya-pending",
       "type": "string"
     },
@@ -46,22 +46,15 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
             },
             "description": "Returns all appointments for the current doctor (ordered by date + time)."
-          }
-        },
-        {
-          "name": "List — filter by status PENDING",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments?status=PENDING",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"],
-              "query": [{ "key": "status", "value": "PENDING" }]
-            }
           }
         },
         {
@@ -70,9 +63,19 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/appointments?status=CONFIRMED",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"],
-              "query": [{ "key": "status", "value": "CONFIRMED" }]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "CONFIRMED"
+                }
+              ]
             }
           }
         },
@@ -82,9 +85,19 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/appointments?status=COMPLETED",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"],
-              "query": [{ "key": "status", "value": "COMPLETED" }]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "COMPLETED"
+                }
+              ]
             }
           }
         },
@@ -94,9 +107,19 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/appointments?date=2026-09-15",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"],
-              "query": [{ "key": "date", "value": "2026-09-15" }]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-09-15"
+                }
+              ]
             }
           }
         },
@@ -106,11 +129,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/appointments?from=2026-09-15&to=2026-09-20",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ],
               "query": [
-                { "key": "from", "value": "2026-09-15" },
-                { "key": "to", "value": "2026-09-20" }
+                {
+                  "key": "from",
+                  "value": "2026-09-15"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-09-20"
+                }
               ]
             }
           }
@@ -120,9 +154,15 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId}}"]
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
             },
             "description": "Returns appointment details including nested patient object."
           }
@@ -133,8 +173,14 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/appointments/does-not-exist",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "does-not-exist"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "does-not-exist"
+              ]
             },
             "description": "Expected: 404 — Appointment not found."
           }
@@ -145,16 +191,30 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"patient\": {\n    \"name\": \"Aisha Desai\",\n    \"phone\": \"+91 99001 12345\",\n    \"email\": \"aisha.desai@example.test\",\n    \"dateOfBirth\": \"1990-06-15\",\n    \"gender\": \"Female\"\n  },\n  \"appointmentDate\": \"2026-09-20\",\n  \"appointmentTime\": \"11:00\",\n  \"reason\": \"General checkup\",\n  \"source\": \"MANUAL\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"patient\": {\n    \"name\": \"Aisha Desai\",\n    \"phone\": \"+91 99001 12345\",\n    \"email\": \"aisha.desai@example.test\",\n    \"dateOfBirth\": \"1990-06-15\",\n    \"gender\": \"Female\"\n  },\n  \"appointmentDate\": \"2026-09-20\",\n  \"appointmentTime\": \"11:00\",\n  \"reason\": \"General checkup\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "description": "Creates a new patient + appointment. Status defaults to PENDING."
+            "description": "Creates a new patient + appointment. Status is CONFIRMED; a new patient gets the WhatsApp welcome."
           }
         },
         {
@@ -163,34 +223,30 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"patient\": {\n    \"name\": \"Rahul Sharma\",\n    \"phone\": \"+91 99812 32167\"\n  },\n  \"appointmentDate\": \"2026-09-22\",\n  \"appointmentTime\": \"14:00\",\n  \"reason\": \"Follow-up\",\n  \"source\": \"DASHBOARD\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"patient\": {\n    \"name\": \"Rahul Sharma\",\n    \"phone\": \"+91 99812 32167\"\n  },\n  \"appointmentDate\": \"2026-09-22\",\n  \"appointmentTime\": \"14:00\",\n  \"reason\": \"Follow-up\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "description": "Rahul already exists — patient is reused (no duplicate created). Status = PENDING."
-          }
-        },
-        {
-          "name": "Create appointment — simulated WhatsApp booking",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"patient\": {\n    \"name\": \"Suresh Nair\",\n    \"phone\": \"+91 98800 77654\"\n  },\n  \"appointmentDate\": \"2026-09-18\",\n  \"appointmentTime\": \"09:30\",\n  \"reason\": \"Fever and cold\",\n  \"source\": \"WHATSAPP\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "description": "Simulates the future WhatsApp webhook calling this endpoint. source=WHATSAPP."
+            "description": "Rahul already exists — patient is reused (no duplicate created). Status = CONFIRMED."
           }
         },
         {
@@ -199,14 +255,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient\": { \"name\": \"No Phone\" },\n  \"appointmentDate\": \"2026-09-20\",\n  \"appointmentTime\": \"10:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — phone is required."
           }
@@ -217,14 +287,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient\": { \"name\": \"Test\", \"phone\": \"+91 99000 11111\" },\n  \"appointmentDate\": \"15-09-2026\",\n  \"appointmentTime\": \"10:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — date must be YYYY-MM-DD."
           }
@@ -235,52 +319,30 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient\": { \"name\": \"Suresh Nair\", \"phone\": \"+91 98800 77654\" },\n  \"appointmentDate\": \"2026-09-20\",\n  \"appointmentTime\": \"11:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 409 — Time slot already booked."
-          }
-        },
-        {
-          "name": "Create appointment — 400 Outside working hours",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"patient\": { \"name\": \"Outside\", \"phone\": \"+91 99000 22222\" },\n  \"appointmentDate\": \"2026-09-21\",\n  \"appointmentTime\": \"06:00\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "description": "Expected: 400 — Outside working hours."
-          }
-        },
-        {
-          "name": "Create appointment — 400 Non-working day",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"patient\": { \"name\": \"Weekend\", \"phone\": \"+91 99000 33333\" },\n  \"appointmentDate\": \"2026-09-20\",\n  \"appointmentTime\": \"10:00\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "description": "Expected: 400 — Non-working day (assuming Sunday is non-working)."
           }
         }
       ]
@@ -289,70 +351,35 @@
       "name": "Appointment Status",
       "item": [
         {
-          "name": "Accept — PENDING → CONFIRMED",
-          "request": {
-            "method": "PATCH",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId}}", "status"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{ \"status\": \"CONFIRMED\" }",
-              "options": { "raw": { "language": "json" } }
-            }
-          }
-        },
-        {
-          "name": "Cancel — PENDING → CANCELLED",
-          "request": {
-            "method": "PATCH",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId}}", "status"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{ \"status\": \"CANCELLED\" }",
-              "options": { "raw": { "language": "json" } }
-            }
-          }
-        },
-        {
-          "name": "Reject — PENDING → REJECTED",
-          "request": {
-            "method": "PATCH",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId2}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId2}}", "status"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{ \"status\": \"REJECTED\" }",
-              "options": { "raw": { "language": "json" } }
-            }
-          }
-        },
-        {
           "name": "Complete — CONFIRMED → COMPLETED",
           "request": {
             "method": "PATCH",
             "url": {
               "raw": "{{baseUrl}}/api/appointments/{{confirmedId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{confirmedId}}", "status"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{confirmedId}}",
+                "status"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"status\": \"COMPLETED\" }",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -362,33 +389,31 @@
             "method": "PATCH",
             "url": {
               "raw": "{{baseUrl}}/api/appointments/{{confirmedId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{confirmedId}}", "status"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{confirmedId}}",
+                "status"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"status\": \"CANCELLED\" }",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        },
-        {
-          "name": "Invalid transition — 409 PENDING → COMPLETED",
-          "request": {
-            "method": "PATCH",
-            "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId}}", "status"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{ \"status\": \"COMPLETED\" }",
-              "options": { "raw": { "language": "json" } }
-            },
-            "description": "Expected: 409 — Cannot change PENDING to COMPLETED."
           }
         },
         {
@@ -396,15 +421,31 @@
           "request": {
             "method": "PATCH",
             "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId}}", "status"]
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}",
+                "status"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"status\": \"APPROVED\" }",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — Invalid appointment status."
           }
@@ -415,14 +456,30 @@
             "method": "PATCH",
             "url": {
               "raw": "{{baseUrl}}/api/appointments/does-not-exist/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "does-not-exist", "status"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "does-not-exist",
+                "status"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"status\": \"CONFIRMED\" }",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 404 — Appointment not found."
           }
@@ -437,15 +494,30 @@
           "request": {
             "method": "PATCH",
             "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId}}"]
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"appointmentDate\": \"2026-09-22\",\n  \"appointmentTime\": \"15:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Reschedules an appointment to a new date and time."
           }
@@ -455,83 +527,32 @@
           "request": {
             "method": "PATCH",
             "url": {
-              "raw": "{{baseUrl}}/api/appointments/{{pendingId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "appointments", "{{pendingId}}"]
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"appointmentDate\": \"2026-09-20\",\n  \"appointmentTime\": \"11:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 409 — Time slot is already booked."
-          }
-        }
-      ]
-    },
-    {
-      "name": "Availability",
-      "item": [
-        {
-          "name": "Get Availability",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/availability",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "availability"]
-            },
-            "description": "Returns the doctor's configured availability."
-          }
-        },
-        {
-          "name": "Update Availability",
-          "request": {
-            "method": "PUT",
-            "url": {
-              "raw": "{{baseUrl}}/api/availability",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "availability"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"workingDays\": [1, 2, 3, 4, 5],\n  \"workStart\": \"09:00\",\n  \"workEnd\": \"17:00\",\n  \"breakStart\": \"13:00\",\n  \"breakEnd\": \"14:00\",\n  \"slotDuration\": 30\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "description": "Updates the doctor's availability settings."
-          }
-        },
-        {
-          "name": "Update Availability — Invalid (400)",
-          "request": {
-            "method": "PUT",
-            "url": {
-              "raw": "{{baseUrl}}/api/availability",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "availability"]
-            },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"workingDays\": [1, 2, 3, 4, 5],\n  \"workStart\": \"18:00\",\n  \"workEnd\": \"17:00\",\n  \"breakStart\": null,\n  \"breakEnd\": null,\n  \"slotDuration\": 30\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "description": "Expected: 400 — Work start time must be before end time."
-          }
-        },
-        {
-          "name": "Get Available Slots",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/availability/slots?date=2026-09-22",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "availability", "slots"],
-              "query": [{ "key": "date", "value": "2026-09-22" }]
-            },
-            "description": "Returns a list of available time slots for a specific date."
           }
         }
       ]
@@ -545,8 +566,13 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
             "description": "Returns all patients with stats for the current doctor."
           }
@@ -557,9 +583,19 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/patients?search=Aarav",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"],
-              "query": [{ "key": "search", "value": "Aarav" }]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Aarav"
+                }
+              ]
             },
             "description": "Returns patients filtered by name or phone."
           }
@@ -570,8 +606,14 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/patients/{{patientId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients", "{{patientId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
             },
             "description": "Returns a single patient with stats."
           }
@@ -582,8 +624,14 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/patients/does-not-exist",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients", "does-not-exist"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "does-not-exist"
+              ]
             },
             "description": "Expected: 404 — Patient not found."
           }
@@ -594,14 +642,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Kiran\",\n  \"lastName\": \"Joshi\",\n  \"phone\": \"+91 91234 56789\",\n  \"email\": \"kiran.joshi@example.test\",\n  \"dateOfBirth\": \"1988-07-14\",\n  \"gender\": \"Female\",\n  \"address\": \"101 MG Road, Pune\",\n  \"notes\": \"No known allergies\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Registers a new walk-in patient. Returns 201 with PatientWithStats."
           }
@@ -612,14 +674,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Aarav\",\n  \"lastName\": \"Mehta\",\n  \"phone\": \"+91 98765 42618\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 409 — Patient with this phone already registered."
           }
@@ -630,14 +706,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"lastName\": \"Joshi\",\n  \"phone\": \"+91 91234 56780\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — First name is required."
           }
@@ -648,14 +738,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Kiran\",\n  \"phone\": \"+91 91234 56781\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — Last name is required."
           }
@@ -666,14 +770,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Kiran\",\n  \"lastName\": \"Joshi\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — Phone is required."
           }
@@ -684,14 +802,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Kiran\",\n  \"lastName\": \"Joshi\",\n  \"phone\": \"+91 91234 56782\",\n  \"email\": \"not-an-email\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — Invalid email address."
           }
@@ -702,14 +834,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/patients",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Kiran\",\n  \"lastName\": \"Joshi\",\n  \"phone\": \"+91 91234 56783\",\n  \"dateOfBirth\": \"2099-01-01\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 400 — Date of birth cannot be in the future."
           }
@@ -720,14 +866,29 @@
             "method": "PATCH",
             "url": {
               "raw": "{{baseUrl}}/api/patients/{{patientId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients", "{{patientId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"notes\": \"Allergic to penicillin. Prefers morning appointments.\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Updates patient notes."
           }
@@ -738,14 +899,29 @@
             "method": "PATCH",
             "url": {
               "raw": "{{baseUrl}}/api/patients/does-not-exist",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients", "does-not-exist"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "does-not-exist"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"notes\": \"Test\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Expected: 404 — Patient not found."
           }
@@ -756,8 +932,15 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/patients/{{patientId}}/appointments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients", "{{patientId}}", "appointments"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "appointments"
+              ]
             },
             "description": "Returns all appointments for a patient, newest first."
           }
@@ -773,8 +956,13 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/follow-ups",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "follow-ups"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "follow-ups"
+              ]
             },
             "description": "Returns all follow-ups for the current doctor."
           }
@@ -785,9 +973,19 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/follow-ups?filter=today",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "follow-ups"],
-              "query": [{ "key": "filter", "value": "today" }]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "follow-ups"
+              ],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "today"
+                }
+              ]
             }
           }
         },
@@ -797,8 +995,14 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/follow-ups/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "follow-ups", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "follow-ups",
+                "1"
+              ]
             }
           }
         },
@@ -808,14 +1012,28 @@
             "method": "POST",
             "url": {
               "raw": "{{baseUrl}}/api/follow-ups",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "follow-ups"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "follow-ups"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"patientId\": \"patient-aarav-mehta\",\n  \"followUpDate\": \"2026-10-15\",\n  \"reason\": \"Routine check\",\n  \"notes\": \"Test\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"patientId\": \"patient-aarav-mehta\",\n  \"followUpDate\": \"2026-10-15\",\n  \"followUpTime\": \"16:30\",\n  \"reason\": \"Routine check\",\n  \"notes\": \"Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -825,14 +1043,29 @@
             "method": "PATCH",
             "url": {
               "raw": "{{baseUrl}}/api/follow-ups/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "follow-ups", "1"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "follow-ups",
+                "1"
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"COMPLETED\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -842,8 +1075,15 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/patients/{{patientId}}/follow-ups",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "patients", "{{patientId}}", "follow-ups"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "follow-ups"
+              ]
             }
           }
         }

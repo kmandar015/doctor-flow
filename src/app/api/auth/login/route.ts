@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const found = getDoctorCredentialsByEmail(body.email.trim());
+  const found = await getDoctorCredentialsByEmail(body.email.trim());
   if (!found || !verifyPassword(body.password, found.passwordHash)) {
     const current =
       entry && entry.resetAt > now ? entry : { count: 0, resetAt: now + WINDOW_MS };

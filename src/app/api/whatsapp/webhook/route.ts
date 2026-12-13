@@ -1,10 +1,16 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getWhatsAppDoctorId } from "@/lib/database/auth";
+import { getDoctorById } from "@/lib/database/doctors";
 import { normalizePhone } from "@/lib/phone";
-import { handleIncomingMessage } from "@/lib/whatsapp/bot";
+import { sendText } from "@/lib/whatsapp/client";
 import { getWhatsAppConfig } from "@/lib/whatsapp/config";
-import { isDuplicateIncoming } from "@/lib/whatsapp/messages";
+import {
+  autoRepliedRecently,
+  isDuplicateIncoming,
+  logMessage,
+  updateMessageStatus,
+} from "@/lib/whatsapp/messages";
 
 export const runtime = "nodejs";
 
@@ -38,31 +44,59 @@ type IncomingMessage = {
   type: string;
   text?: { body?: string };
   button?: { text?: string };
-  interactive?: {
-    button_reply?: { title?: string; id?: string };
-    list_reply?: { title?: string; id?: string };
-  };
+};
+
+type StatusUpdate = {
+  id: string;
+  status: "sent" | "delivered" | "read" | "failed";
+  errors?: Array<{ code?: number; title?: string; message?: string; error_data?: { details?: string } }>;
 };
 
 type WebhookBody = {
-  object?: string;
-  entry?: Array<{ changes?: Array<{ value?: { messages?: IncomingMessage[] } }> }>;
+  entry?: Array<{
+    changes?: Array<{ value?: { messages?: IncomingMessage[]; statuses?: StatusUpdate[] } }>;
+  }>;
 };
 
 function messageText(message: IncomingMessage) {
   if (message.type === "text") return message.text?.body ?? "";
   if (message.type === "button") return message.button?.text ?? "";
-  if (message.type === "interactive") {
-    return (
-      message.interactive?.button_reply?.id ??
-      message.interactive?.list_reply?.id ??
-      ""
-    );
-  }
-  return ""; // images, voice notes, etc. are answered with the menu.
+  return `[${message.type}]`; // image, voice note, location, ...
 }
 
-/** Incoming messages (and delivery statuses, which are ignored here). */
+/**
+ * Patients cannot book here: this number only sends updates. Anything a
+ * patient writes is logged, and they get one polite reply per day pointing
+ * them to the clinic's phone.
+ */
+async function handleIncoming(doctorId: string, message: IncomingMessage) {
+  const phone = normalizePhone(`+${message.from}`);
+  if (!phone || (await isDuplicateIncoming(message.id))) return;
+
+  await logMessage({
+    doctorId,
+    phone,
+    direction: "IN",
+    kind: "PATIENT",
+    body: messageText(message) || "(empty)",
+    status: "RECEIVED",
+    providerMessageId: message.id,
+  });
+
+  if (await autoRepliedRecently(doctorId, phone)) return;
+  const doctor = await getDoctorById(doctorId);
+  const clinic = doctor?.clinicName ?? "the clinic";
+  const call = doctor?.phone ? ` please call ${doctor.phone}` : " please contact the clinic";
+  await sendText(
+    phone,
+    `Thank you for your message. This number only sends appointment updates from ${clinic} and is not monitored. To book or ask anything,${call}.`,
+    { doctorId, kind: "AUTO_REPLY" },
+  );
+}
+
+const statusMap = { sent: "SENT", delivered: "DELIVERED", read: "READ", failed: "FAILED" } as const;
+
+/** Incoming messages and delivery updates for messages we sent. */
 export async function POST(request: NextRequest) {
   const config = getWhatsAppConfig();
   const rawBody = await request.text();
@@ -87,15 +121,18 @@ export async function POST(request: NextRequest) {
   const doctorId = getWhatsAppDoctorId();
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
+      for (const update of change.value?.statuses ?? []) {
+        const status = statusMap[update.status];
+        if (!status) continue;
+        const error = update.errors?.[0];
+        await updateMessageStatus(
+          update.id,
+          status,
+          error ? [error.title ?? error.message, error.error_data?.details].filter(Boolean).join(": ") : null,
+        );
+      }
       for (const message of change.value?.messages ?? []) {
-        const phone = normalizePhone(`+${message.from}`);
-        if (!phone || isDuplicateIncoming(message.id)) continue;
-        await handleIncomingMessage({
-          doctorId,
-          phone,
-          text: messageText(message) || "menu",
-          providerMessageId: message.id,
-        });
+        await handleIncoming(doctorId, message);
       }
     }
   }

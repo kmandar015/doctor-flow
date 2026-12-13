@@ -1,5 +1,4 @@
-import { ChevronRight, MessageCircle } from "lucide-react";
-import Link from "next/link";
+import { MessageCircle } from "lucide-react";
 import { getCurrentDoctorId } from "@/lib/database/auth";
 import { doctorInitials, getDoctorById } from "@/lib/database/doctors";
 import { getWhatsAppConfig } from "@/lib/whatsapp/config";
@@ -8,7 +7,7 @@ import { AccountForm } from "./AccountForm";
 export const dynamic = "force-dynamic";
 
 export default async function AccountPage() {
-  const doctor = getDoctorById(await getCurrentDoctorId());
+  const doctor = await getDoctorById(await getCurrentDoctorId());
   if (!doctor) return null;
   const whatsapp = getWhatsAppConfig();
 
@@ -45,25 +44,21 @@ export default async function AccountPage() {
         <div className="space-y-6">
           <AccountForm doctor={doctor} />
           <section className="rounded-2xl border border-slate-100 bg-white shadow-card">
-            <Link
-              href="/whatsapp"
-              className="flex w-full items-center gap-3 p-5 text-left sm:p-6"
-            >
+            <div className="flex w-full items-center gap-3 p-5 text-left sm:p-6">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-green-50 text-green-700">
                 <MessageCircle size={20} />
               </span>
               <span className="flex-1">
                 <span className="block font-bold text-slate-800">
-                  WhatsApp assistant
+                  WhatsApp notifications
                 </span>
                 <span className="mt-0.5 block text-sm text-slate-400">
                   {whatsapp.mode === "meta"
-                    ? `Connected to WhatsApp${whatsapp.displayNumber ? ` · ${whatsapp.displayNumber}` : ""}`
-                    : "Demo mode: messages are simulated, nothing is sent"}
+                    ? `Sending from ${whatsapp.displayNumber || "your WhatsApp number"}. Each patient's messages are on their page.`
+                    : "Demo mode: messages are only saved here, nothing is sent"}
                 </span>
               </span>
-              <ChevronRight className="text-slate-400" size={20} />
-            </Link>
+            </div>
           </section>
         </div>
       </div>

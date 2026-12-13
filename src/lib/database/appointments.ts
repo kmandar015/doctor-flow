@@ -1,96 +1,73 @@
 import "server-only";
-import { todayISO } from "@/lib/dates";
 
 import { randomUUID } from "node:crypto";
-import { getDatabase } from "./db";
-import type {
-  Appointment,
-  AppointmentSource,
-  AppointmentStatus,
-  Patient,
-} from "./types";
-import { checkSlot } from "./availability";
+import { isPastSlot } from "@/lib/dates";
+import { query, queryOne, transaction, type Queryable } from "./db";
+import { PATIENT_COLUMNS, createPatient, getPatientByPhone, patientFromRow, type PrefixedPatient } from "./patients";
+import type { Appointment, AppointmentStatus, Patient } from "./types";
 
-type AppointmentRow = Omit<Appointment, "patient"> & {
-  patient_name: string;
-  patient_phone: string;
-  patient_email: string | null;
-  patient_date_of_birth: string | null;
-  patient_gender: string | null;
-  patient_address: string | null;
-  patient_notes: string | null;
-  patient_doctor_id: string;
-  patient_created_at: string;
-  patient_updated_at: string;
-};
+type AppointmentRow = Omit<Appointment, "patient"> & PrefixedPatient;
 
-const selectAppointment = `SELECT a.id, a.doctor_id AS doctorId, a.patient_id AS patientId,
-  a.appointment_date AS appointmentDate, a.appointment_time AS appointmentTime, a.reason, a.notes,
-  a.status, a.source, a.created_at AS createdAt, a.updated_at AS updatedAt,
-  p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-  p.date_of_birth AS patient_date_of_birth, p.gender AS patient_gender,
-  p.address AS patient_address, p.notes AS patient_notes,
-  p.doctor_id AS patient_doctor_id,
-  p.created_at AS patient_created_at, p.updated_at AS patient_updated_at
+const selectAppointment = `SELECT a.id, a.doctor_id AS "doctorId", a.patient_id AS "patientId",
+  a.appointment_date AS "appointmentDate", a.appointment_time AS "appointmentTime",
+  a.reason, a.notes, a.status, a.created_at AS "createdAt", a.updated_at AS "updatedAt",
+  ${PATIENT_COLUMNS}
   FROM appointments a JOIN patients p ON p.id = a.patient_id`;
 
 function toAppointment(row: AppointmentRow): Appointment {
-  const patient: Patient = {
-    id: row.patientId,
-    doctorId: row.patient_doctor_id,
-    name: row.patient_name,
-    phone: row.patient_phone,
-    email: row.patient_email,
-    dateOfBirth: row.patient_date_of_birth,
-    gender: row.patient_gender,
-    address: row.patient_address,
-    notes: row.patient_notes,
-    createdAt: row.patient_created_at,
-    updatedAt: row.patient_updated_at,
+  return {
+    id: row.id,
+    doctorId: row.doctorId,
+    patientId: row.patientId,
+    appointmentDate: row.appointmentDate,
+    appointmentTime: row.appointmentTime,
+    reason: row.reason,
+    notes: row.notes,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    patient: patientFromRow(row),
   };
-  return { ...row, patient };
 }
 
-export function listAppointments(
+export async function listAppointments(
   doctorId: string,
-  filters: {
-    status?: AppointmentStatus;
-    date?: string;
-    from?: string;
-    to?: string;
-  } = {},
+  filters: { status?: AppointmentStatus; date?: string; from?: string; to?: string } = {},
 ) {
-  const clauses = ["a.doctor_id = ?"];
-  const values: string[] = [doctorId];
-  if (filters.status) {
-    clauses.push("a.status = ?");
-    values.push(filters.status);
-  }
-  if (filters.date) {
-    clauses.push("a.appointment_date = ?");
-    values.push(filters.date);
-  }
-  if (filters.from) {
-    clauses.push("a.appointment_date >= ?");
-    values.push(filters.from);
-  }
-  if (filters.to) {
-    clauses.push("a.appointment_date <= ?");
-    values.push(filters.to);
-  }
-  const rows = getDatabase()
-    .prepare(
-      `${selectAppointment} WHERE ${clauses.join(" AND ")} ORDER BY a.appointment_date, a.appointment_time`,
-    )
-    .all(...values) as AppointmentRow[];
+  const clauses = ["a.doctor_id = $1"];
+  const values: unknown[] = [doctorId];
+  const add = (sql: string, value: unknown) => {
+    values.push(value);
+    clauses.push(sql.replace("?", `$${values.length}`));
+  };
+  if (filters.status) add("a.status = ?", filters.status);
+  if (filters.date) add("a.appointment_date = ?", filters.date);
+  if (filters.from) add("a.appointment_date >= ?", filters.from);
+  if (filters.to) add("a.appointment_date <= ?", filters.to);
+  const rows = await query<AppointmentRow>(
+    `${selectAppointment} WHERE ${clauses.join(" AND ")} ORDER BY a.appointment_date, a.appointment_time`,
+    values,
+  );
   return rows.map(toAppointment);
 }
 
-export function getAppointment(doctorId: string, id: string) {
-  const row = getDatabase()
-    .prepare(`${selectAppointment} WHERE a.doctor_id = ? AND a.id = ?`)
-    .get(doctorId, id) as AppointmentRow | undefined;
+export async function getAppointment(doctorId: string, id: string, db: Queryable = { query }) {
+  const [row] = await db.query<AppointmentRow>(`${selectAppointment} WHERE a.doctor_id = $1 AND a.id = $2`, [
+    doctorId,
+    id,
+  ]);
   return row ? toAppointment(row) : null;
+}
+
+/** True when another active visit is booked at exactly this date and time. */
+async function hasConflict(db: Queryable, doctorId: string, date: string, time: string, excludeId?: string) {
+  const rows = await db.query(
+    `SELECT 1 FROM appointments
+     WHERE doctor_id = $1 AND appointment_date = $2 AND appointment_time = $3
+       AND status = 'CONFIRMED' AND id <> $4 LIMIT 1`,
+    [doctorId, date, time, excludeId ?? ""],
+  );
+  return rows.length > 0;
 }
 
 type CreateAppointmentInput = {
@@ -100,231 +77,98 @@ type CreateAppointmentInput = {
     email?: string;
     dateOfBirth?: string;
     gender?: string;
-    address?: string;
-    notes?: string;
   };
   appointmentDate: string;
   appointmentTime: string;
   reason?: string;
   notes?: string;
-  source?: AppointmentSource;
-  /** PENDING for patient requests; bookings the doctor makes start CONFIRMED. */
-  status?: Extract<AppointmentStatus, "PENDING" | "CONFIRMED">;
-  /**
-   * A patient at the clinic right now: booked at the current time, outside
-   * the slot grid, even during a break or over another booking.
-   */
+  /** A patient at the clinic right now: no past-time or double-booking check. */
   walkIn?: boolean;
 };
 
-export function createAppointment(
+/**
+ * Books a visit, creating the patient first when the phone number is new.
+ * Throws Error("PAST") or Error("CONFLICT").
+ */
+export async function createAppointment(
   doctorId: string,
   input: CreateAppointmentInput,
-) {
-  if (!input.walkIn) {
-    const slotStatus = checkSlot(
-      doctorId,
-      input.appointmentDate,
-      input.appointmentTime,
-    );
-    if (slotStatus !== "AVAILABLE") {
-      throw new Error(slotStatus);
-    }
-    if (hasConflict(doctorId, input.appointmentDate, input.appointmentTime)) {
+): Promise<{ appointment: Appointment; newPatient: Patient | null }> {
+  const { appointmentDate: date, appointmentTime: time } = input;
+  if (!input.walkIn && isPastSlot(date, time)) throw new Error("PAST");
+
+  return transaction(async (tx) => {
+    if (!input.walkIn && (await hasConflict(tx, doctorId, date, time))) {
       throw new Error("CONFLICT");
     }
-  }
-  const db = getDatabase();
-  const now = new Date().toISOString();
-  // Scope patient lookup by doctor_id to prevent cross-doctor leakage
-  const existing = db
-    .prepare("SELECT id FROM patients WHERE phone = ? AND doctor_id = ?")
-    .get(input.patient.phone, doctorId) as { id: string } | undefined;
-  const patientId = existing?.id ?? randomUUID();
-  if (existing) {
-    db.prepare(
-      "UPDATE patients SET name = ?, email = COALESCE(?, email), date_of_birth = COALESCE(?, date_of_birth), gender = COALESCE(?, gender), updated_at = ? WHERE id = ? AND doctor_id = ?",
-    ).run(
-      input.patient.name,
-      input.patient.email ?? null,
-      input.patient.dateOfBirth ?? null,
-      input.patient.gender ?? null,
-      now,
-      patientId,
-      doctorId,
+
+    let patient = await getPatientByPhone(doctorId, input.patient.phone, tx);
+    let newPatient: Patient | null = null;
+    if (patient) {
+      // Fill in details the record is missing; never overwrite what is there.
+      await tx.query(
+        `UPDATE patients SET email = COALESCE(email, $1), date_of_birth = COALESCE(date_of_birth, $2),
+           gender = COALESCE(gender, $3), updated_at = now()
+         WHERE id = $4 AND doctor_id = $5`,
+        [input.patient.email ?? null, input.patient.dateOfBirth ?? null, input.patient.gender ?? null, patient.id, doctorId],
+      );
+    } else {
+      patient = newPatient = await createPatient(doctorId, input.patient, tx);
+    }
+
+    const id = randomUUID();
+    await tx.query(
+      `INSERT INTO appointments (id, doctor_id, patient_id, appointment_date, appointment_time, reason, notes, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'CONFIRMED')`,
+      [id, doctorId, patient.id, date, time, input.reason ?? null, input.notes ?? null],
     );
-  } else {
-    db.prepare(
-      "INSERT INTO patients (id, doctor_id, name, phone, email, date_of_birth, gender, address, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run(
-      patientId,
-      doctorId,
-      input.patient.name,
-      input.patient.phone,
-      input.patient.email ?? null,
-      input.patient.dateOfBirth ?? null,
-      input.patient.gender ?? null,
-      input.patient.address ?? null,
-      input.patient.notes ?? null,
-      now,
-      now,
-    );
-  }
-  const id = randomUUID();
-  db.prepare(
-    "INSERT INTO appointments (id, doctor_id, patient_id, appointment_date, appointment_time, reason, notes, status, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(
-    id,
-    doctorId,
-    patientId,
-    input.appointmentDate,
-    input.appointmentTime,
-    input.reason ?? null,
-    input.notes ?? null,
-    input.status ?? "PENDING",
-    input.source ?? "MANUAL",
-    now,
-    now,
-  );
-  return getAppointment(doctorId, id)!;
+    return { appointment: (await getAppointment(doctorId, id, tx))!, newPatient };
+  });
 }
 
 const validTransitions: Record<AppointmentStatus, AppointmentStatus[]> = {
-  PENDING: ["CONFIRMED", "REJECTED", "CANCELLED"],
   CONFIRMED: ["COMPLETED", "CANCELLED"],
-  REJECTED: [],
   COMPLETED: [],
   CANCELLED: [],
 };
 
-export function updateAppointmentStatus(
-  doctorId: string,
-  id: string,
-  nextStatus: AppointmentStatus,
-) {
-  const appointment = getAppointment(doctorId, id);
+export async function updateAppointmentStatus(doctorId: string, id: string, nextStatus: AppointmentStatus) {
+  const appointment = await getAppointment(doctorId, id);
   if (!appointment) return { kind: "not-found" as const };
-  if (!validTransitions[appointment.status].includes(nextStatus))
-    return {
-      kind: "invalid-transition" as const,
-      currentStatus: appointment.status,
-    };
-  getDatabase()
-    .prepare(
-      "UPDATE appointments SET status = ?, updated_at = ? WHERE id = ? AND doctor_id = ?",
-    )
-    .run(nextStatus, new Date().toISOString(), id, doctorId);
-  return {
-    kind: "updated" as const,
-    appointment: getAppointment(doctorId, id)!,
-  };
-}
-
-/**
- * Active appointments on `date` within `minutes` of `time`, other than
- * `excludeId`. Used to warn when a walk-in lands on someone's slot.
- */
-export function findNearbyAppointments(
-  doctorId: string,
-  date: string,
-  time: string,
-  minutes: number,
-  excludeId?: string,
-) {
-  const toMinutes = (hhmm: string) => {
-    const [h, m] = hhmm.split(":").map(Number);
-    return h * 60 + m;
-  };
-  const at = toMinutes(time);
-  const rows = getDatabase()
-    .prepare(
-      `SELECT a.id, a.appointment_time AS time, p.name AS name FROM appointments a
-       JOIN patients p ON p.id = a.patient_id AND p.doctor_id = a.doctor_id
-       WHERE a.doctor_id = ? AND a.appointment_date = ? AND a.status IN ('PENDING', 'CONFIRMED')
-       ORDER BY a.appointment_time`,
-    )
-    .all(doctorId, date) as Array<{ id: string; time: string; name: string }>;
-  return rows
-    .filter((row) => row.id !== excludeId && Math.abs(toMinutes(row.time) - at) < minutes)
-    .map(({ time: t, name }) => ({ time: t, name }));
-}
-
-export function hasConflict(
-  doctorId: string,
-  date: string,
-  time: string,
-  excludeId?: string,
-) {
-  let query =
-    "SELECT id FROM appointments WHERE doctor_id = ? AND appointment_date = ? AND appointment_time = ? AND status NOT IN ('CANCELLED', 'REJECTED')";
-  const params = [doctorId, date, time];
-  if (excludeId) {
-    query += " AND id != ?";
-    params.push(excludeId);
+  if (!validTransitions[appointment.status].includes(nextStatus)) {
+    return { kind: "invalid-transition" as const, currentStatus: appointment.status };
   }
-  const conflict = getDatabase()
-    .prepare(query)
-    .get(...params);
-  return !!conflict;
+  await query("UPDATE appointments SET status = $1, updated_at = now() WHERE id = $2 AND doctor_id = $3", [
+    nextStatus,
+    id,
+    doctorId,
+  ]);
+  return { kind: "updated" as const, appointment: (await getAppointment(doctorId, id))! };
 }
 
-export function rescheduleAppointment(
-  doctorId: string,
-  id: string,
-  appointmentDate: string,
-  appointmentTime: string,
-) {
-  const appointment = getAppointment(doctorId, id);
+export async function rescheduleAppointment(doctorId: string, id: string, date: string, time: string) {
+  const appointment = await getAppointment(doctorId, id);
   if (!appointment) return { kind: "not-found" as const };
+  if (appointment.status !== "CONFIRMED") return { kind: "not-active" as const };
+  if (isPastSlot(date, time)) return { kind: "past" as const };
+  if (await hasConflict({ query }, doctorId, date, time, id)) return { kind: "conflict" as const };
 
-  const slotStatus = checkSlot(doctorId, appointmentDate, appointmentTime);
-  if (slotStatus !== "AVAILABLE") {
-    return { kind: slotStatus };
-  }
-
-  if (hasConflict(doctorId, appointmentDate, appointmentTime, id)) {
-    return { kind: "conflict" as const };
-  }
-
-  getDatabase()
-    .prepare(
-      "UPDATE appointments SET appointment_date = ?, appointment_time = ?, reminder_sent_at = NULL, updated_at = ? WHERE id = ? AND doctor_id = ?",
-    )
-    .run(
-      appointmentDate,
-      appointmentTime,
-      new Date().toISOString(),
-      id,
-      doctorId,
-    );
-
-  return {
-    kind: "updated" as const,
-    appointment: getAppointment(doctorId, id)!,
-  };
+  await query(
+    `UPDATE appointments SET appointment_date = $1, appointment_time = $2, reminder_sent_at = NULL, updated_at = now()
+     WHERE id = $3 AND doctor_id = $4`,
+    [date, time, id, doctorId],
+  );
+  return { kind: "updated" as const, appointment: (await getAppointment(doctorId, id))! };
 }
 
-export function getDashboardSummary(doctorId: string) {
-  const today = todayISO();
-  const appointments = listAppointments(doctorId);
-  // Count every patient record, including walk-ins with no appointments yet.
-  const { count: patientsCount } = getDatabase()
-    .prepare("SELECT COUNT(*) AS count FROM patients WHERE doctor_id = ?")
-    .get(doctorId) as { count: number };
-  return {
-    appointments,
-    patientsCount,
-    stats: {
-      today: appointments.filter(
-        (appointment) => appointment.appointmentDate === today,
-      ).length,
-      pending: appointments.filter(
-        (appointment) => appointment.status === "PENDING",
-      ).length,
-      completed: appointments.filter(
-        (appointment) => appointment.status === "COMPLETED",
-      ).length,
-      total: appointments.length,
-    },
-  };
+export async function markAppointmentReminded(id: string) {
+  await query("UPDATE appointments SET reminder_sent_at = now() WHERE id = $1", [id]);
+}
+
+export async function countAppointments(doctorId: string, status: AppointmentStatus) {
+  const row = await queryOne<{ count: number }>(
+    "SELECT COUNT(*) AS count FROM appointments WHERE doctor_id = $1 AND status = $2",
+    [doctorId, status],
+  );
+  return row?.count ?? 0;
 }

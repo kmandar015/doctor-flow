@@ -18,7 +18,7 @@ type Gender = (typeof validGenders)[number];
 export async function GET(request: NextRequest) {
   const search = request.nextUrl.searchParams.get("search") ?? undefined;
   const doctorId = (await getCurrentDoctorId());
-  const patients = listPatientsWithStats(doctorId, search);
+  const patients = await listPatientsWithStats(doctorId, search);
   return NextResponse.json({ patients });
 }
 
@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
   const doctorId = (await getCurrentDoctorId());
 
   try {
-    const patient = createPatient(doctorId, {
+    const patient = await createPatient(doctorId, {
       name,
       phone,
       email: text(input.email),
@@ -170,6 +170,7 @@ export async function POST(request: NextRequest) {
       address: text(input.address),
       notes: text(input.notes),
     });
+    // New patient: "Hi, welcome to the clinic" on WhatsApp.
     await notifyWelcome(patient);
     // Return as PatientWithStats shape (no appointments yet)
     return NextResponse.json(
@@ -193,6 +194,7 @@ export async function POST(request: NextRequest) {
         { status: 409 },
       );
     }
+    console.error("Create patient failed:", error);
     return NextResponse.json(
       { error: "An unexpected error occurred." },
       { status: 500 },

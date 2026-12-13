@@ -9,6 +9,6 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   return NextResponse.json({
-    followUps: getPatientFollowUps((await getCurrentDoctorId()), (await params).id),
+    followUps: await getPatientFollowUps((await getCurrentDoctorId()), (await params).id),
   });
 }

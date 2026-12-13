@@ -7,7 +7,6 @@ import {
   AlertCircle,
   Ban,
   Calendar,
-  Check,
   CheckCircle,
   Clock,
   ExternalLink,
@@ -27,31 +26,24 @@ import {
   formatDate,
   formatTime,
 } from "@/lib/appointments/view-models";
+import { todayISO } from "@/lib/dates";
 import { useToast } from "./ToastContext";
 import { FollowUpDrawer } from "./FollowUpDrawer";
-import { SourceBadge, sourceLabel } from "./SourceBadge";
+import { Modal } from "./Modal";
 
 // ─── Status display helpers ───────────────────────────────────────────────────
 
 const statusLabel: Record<AppointmentStatus, string> = {
-  PENDING: "Pending",
   CONFIRMED: "Confirmed",
   COMPLETED: "Completed",
-  REJECTED: "Rejected",
   CANCELLED: "Cancelled",
 };
 
 const statusBadge: Record<AppointmentStatus, string> = {
-  PENDING: "bg-amber-50 text-amber-600",
   CONFIRMED: "bg-emerald-50 text-emerald-600",
   COMPLETED: "bg-slate-100 text-slate-500",
-  REJECTED: "bg-rose-50 text-rose-500",
   CANCELLED: "bg-slate-100 text-slate-500",
 };
-
-// ─── Status action buttons ────────────────────────────────────────────────────
-
-// (Actions are generated dynamically inside the component)
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -76,8 +68,6 @@ export function AppointmentDetail({
   const [isRescheduling, setIsRescheduling] = useState(false);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
-  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [addFollowUpOpen, setAddFollowUpOpen] = useState(false);
 
@@ -91,32 +81,6 @@ export function AppointmentDetail({
     setAddFollowUpOpen(false);
     onClose();
   };
-
-  useEffect(() => {
-    if (!rescheduleDate) {
-      setTimeout(() => setAvailableSlots([]), 0);
-      return;
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoadingSlots(true);
-    let cancelled = false;
-    fetch(
-      `/api/availability/slots?date=${rescheduleDate}&excludeId=${appointmentId}`,
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        if (!cancelled) setAvailableSlots(data.slots || []);
-      })
-      .catch(() => {
-        if (!cancelled) setAvailableSlots([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingSlots(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [rescheduleDate, appointmentId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -237,28 +201,6 @@ export function AppointmentDetail({
 
   const getActions = (): Action[] => {
     if (!appointment) return [];
-    if (appointment.status === "PENDING") {
-      return [
-        {
-          label: "Confirm",
-          onClick: () => handleStatusChange("CONFIRMED"),
-          variant: "primary",
-          Icon: Check,
-        },
-        {
-          label: "Reschedule",
-          onClick: () => setIsRescheduling(true),
-          variant: "secondary",
-          Icon: Calendar,
-        },
-        {
-          label: "Cancel",
-          onClick: () => setIsCancelling(true),
-          variant: "danger",
-          Icon: Ban,
-        },
-      ];
-    }
     if (appointment.status === "CONFIRMED") {
       return [
         {
@@ -288,20 +230,7 @@ export function AppointmentDetail({
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-slate-950/30"
-        onClick={handleClose}
-        aria-hidden="true"
-      />
-
-      {/* Drawer */}
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Appointment details"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-white shadow-2xl"
-      >
+      <Modal label="Appointment details" onClose={handleClose}>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <h2 className="font-bold text-slate-800">
@@ -363,8 +292,7 @@ export function AppointmentDetail({
                     className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${statusBadge[appointment.status]}`}
                   >
                     {statusLabel[appointment.status]}
-                  </span>{" "}
-                  <SourceBadge source={appointment.source} />
+                  </span>
                 </div>
               </div>
 
@@ -451,11 +379,6 @@ export function AppointmentDetail({
                         />
                       )}
                       <DetailRow
-                        icon={<Tag size={14} />}
-                        label="Source"
-                        value={sourceLabel[appointment.source] ?? appointment.source}
-                      />
-                      <DetailRow
                         icon={<Calendar size={14} />}
                         label="Created"
                         value={new Intl.DateTimeFormat("en-IN", {
@@ -486,6 +409,7 @@ export function AppointmentDetail({
                     </label>
                     <input
                       type="date"
+                      min={todayISO()}
                       value={rescheduleDate}
                       onChange={(e) => setRescheduleDate(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
@@ -496,22 +420,13 @@ export function AppointmentDetail({
                     <label className="text-sm font-semibold text-slate-700">
                       New Time
                     </label>
-                    <select
+                    <input
+                      type="time"
                       value={rescheduleTime}
                       onChange={(e) => setRescheduleTime(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
-                      disabled={loadingSlots}
                       required
-                    >
-                      <option value="">
-                        {loadingSlots ? "Loading..." : "Select time"}
-                      </option>
-                      {availableSlots.map((slot) => (
-                        <option key={slot} value={slot}>
-                          {slot}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                 </div>
               )}
@@ -554,7 +469,7 @@ export function AppointmentDetail({
                   Back
                 </button>
                 <button
-                  disabled={isPending}
+                  disabled={isPending || !rescheduleDate || !rescheduleTime}
                   onClick={handleReschedule}
                   className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-60"
                 >
@@ -601,7 +516,7 @@ export function AppointmentDetail({
             ) : null}
           </div>
         )}
-      </aside>
+      </Modal>
 
       {/* Follow Up drawer */}
       {appointment && (

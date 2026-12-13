@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { getCurrentDoctorId } from "@/lib/database/auth";
-import { getPatientById, updatePatient, listPatientsWithStats } from "@/lib/database/patients";
+import { getPatientWithStats, updatePatient } from "@/lib/database/patients";
 
 export const runtime = "nodejs";
 
@@ -11,12 +11,7 @@ export async function GET(
 ) {
   const { id } = await params;
   const doctorId = (await getCurrentDoctorId());
-  const patient = getPatientById(doctorId, id);
-  if (!patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
-  }
-  // Return with stats
-  const withStats = listPatientsWithStats(doctorId).find((p) => p.id === id);
+  const withStats = await getPatientWithStats(doctorId, id);
   if (!withStats) {
     return NextResponse.json({ error: "Patient not found." }, { status: 404 });
   }
@@ -59,7 +54,14 @@ export async function PATCH(
   if ("address" in input) updateInput.address = text(input.address) ?? "";
   if ("notes" in input) updateInput.notes = text(input.notes) ?? "";
 
-  const patient = updatePatient(doctorId, id, updateInput);
+  if (
+    (updateInput.dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(updateInput.dateOfBirth)) ||
+    (updateInput.gender && !["Male", "Female", "Other"].includes(updateInput.gender))
+  ) {
+    return NextResponse.json({ error: "Invalid date of birth or gender." }, { status: 400 });
+  }
+
+  const patient = await updatePatient(doctorId, id, updateInput);
   if (!patient) {
     return NextResponse.json({ error: "Patient not found." }, { status: 404 });
   }

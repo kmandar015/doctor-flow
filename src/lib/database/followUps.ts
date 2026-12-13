@@ -1,109 +1,75 @@
 import "server-only";
-import { todayISO } from "@/lib/dates";
 
 import { randomUUID } from "node:crypto";
-import { getDatabase } from "./db";
-import type { FollowUp, FollowUpStatus, Patient } from "./types";
+import { todayISO } from "@/lib/dates";
+import { query } from "./db";
+import { PATIENT_COLUMNS, patientFromRow, type PrefixedPatient } from "./patients";
+import type { FollowUp, FollowUpStatus } from "./types";
 
-type FollowUpRow = Omit<FollowUp, "patient"> & {
-  patient_name: string;
-  patient_phone: string;
-  patient_email: string | null;
-  patient_date_of_birth: string | null;
-  patient_gender: string | null;
-  patient_address: string | null;
-  patient_notes: string | null;
-  patient_doctor_id: string;
-  patient_created_at: string;
-  patient_updated_at: string;
-};
+type FollowUpRow = Omit<FollowUp, "patient"> & PrefixedPatient;
 
-const selectFollowUp = `SELECT f.id, f.doctor_id AS doctorId, f.patient_id AS patientId,
-  f.appointment_id AS appointmentId, f.follow_up_date AS followUpDate, f.reason, f.notes,
-  f.status, f.completed_at AS completedAt, f.created_at AS createdAt, f.updated_at AS updatedAt,
-  p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-  p.date_of_birth AS patient_date_of_birth, p.gender AS patient_gender,
-  p.address AS patient_address, p.notes AS patient_notes,
-  p.doctor_id AS patient_doctor_id,
-  p.created_at AS patient_created_at, p.updated_at AS patient_updated_at
+const selectFollowUp = `SELECT f.id, f.doctor_id AS "doctorId", f.patient_id AS "patientId",
+  f.appointment_id AS "appointmentId", f.follow_up_date AS "followUpDate", f.follow_up_time AS "followUpTime",
+  f.reason, f.notes, f.status, f.completed_at AS "completedAt",
+  f.created_at AS "createdAt", f.updated_at AS "updatedAt",
+  ${PATIENT_COLUMNS}
   FROM follow_ups f JOIN patients p ON p.id = f.patient_id`;
 
 function toFollowUp(row: FollowUpRow): FollowUp {
-  const patient: Patient = {
-    id: row.patientId,
-    doctorId: row.patient_doctor_id,
-    name: row.patient_name,
-    phone: row.patient_phone,
-    email: row.patient_email,
-    dateOfBirth: row.patient_date_of_birth,
-    gender: row.patient_gender,
-    address: row.patient_address,
-    notes: row.patient_notes,
-    createdAt: row.patient_created_at,
-    updatedAt: row.patient_updated_at,
+  return {
+    id: row.id,
+    doctorId: row.doctorId,
+    patientId: row.patientId,
+    appointmentId: row.appointmentId,
+    followUpDate: row.followUpDate,
+    followUpTime: row.followUpTime,
+    reason: row.reason,
+    notes: row.notes,
+    status: row.status,
+    completedAt: row.completedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    patient: patientFromRow(row),
   };
-  return { ...row, patient };
 }
 
-export function listFollowUps(
+export type FollowUpFilter = "today" | "upcoming" | "overdue" | "completed" | "all";
+
+export async function listFollowUps(
   doctorId: string,
-  filters: {
-    status?: FollowUpStatus;
-    filter?: "today" | "upcoming" | "overdue" | "completed" | "all";
-  } = {},
+  filters: { status?: FollowUpStatus; filter?: FollowUpFilter } = {},
 ) {
-  const clauses = ["f.doctor_id = ?"];
-  const values: string[] = [doctorId];
-  const today = todayISO();
-
+  const clauses = ["f.doctor_id = $1"];
+  const values: unknown[] = [doctorId];
   if (filters.status) {
-    clauses.push("f.status = ?");
     values.push(filters.status);
+    clauses.push(`f.status = $${values.length}`);
   }
-
-  if (filters.filter) {
-    switch (filters.filter) {
-      case "today":
-        clauses.push("f.follow_up_date = ?");
-        values.push(today);
-        break;
-      case "upcoming":
-        clauses.push("f.follow_up_date > ? AND f.status = 'PENDING'");
-        values.push(today);
-        break;
-      case "overdue":
-        clauses.push("f.follow_up_date < ? AND f.status = 'PENDING'");
-        values.push(today);
-        break;
-      case "completed":
-        clauses.push("f.status = 'COMPLETED'");
-        break;
-      case "all":
-        break;
-    }
+  const filter = filters.filter ?? "all";
+  if (filter === "completed") clauses.push("f.status = 'COMPLETED'");
+  if (filter === "today" || filter === "upcoming" || filter === "overdue") {
+    values.push(todayISO());
+    const op = { today: "=", upcoming: ">", overdue: "<" }[filter];
+    clauses.push(`f.follow_up_date ${op} $${values.length}`);
+    if (filter !== "today") clauses.push("f.status = 'PENDING'");
   }
-
-  const rows = getDatabase()
-    .prepare(
-      `${selectFollowUp} WHERE ${clauses.join(" AND ")} ORDER BY f.follow_up_date ASC`,
-    )
-    .all(...values) as FollowUpRow[];
+  const rows = await query<FollowUpRow>(
+    `${selectFollowUp} WHERE ${clauses.join(" AND ")} ORDER BY f.follow_up_date, f.follow_up_time`,
+    values,
+  );
   return rows.map(toFollowUp);
 }
 
-export function getFollowUpById(doctorId: string, id: string) {
-  const row = getDatabase()
-    .prepare(`${selectFollowUp} WHERE f.doctor_id = ? AND f.id = ?`)
-    .get(doctorId, id) as FollowUpRow | undefined;
+export async function getFollowUpById(doctorId: string, id: string) {
+  const [row] = await query<FollowUpRow>(`${selectFollowUp} WHERE f.doctor_id = $1 AND f.id = $2`, [doctorId, id]);
   return row ? toFollowUp(row) : null;
 }
 
-export function getPatientFollowUps(doctorId: string, patientId: string) {
-  const rows = getDatabase()
-    .prepare(
-      `${selectFollowUp} WHERE f.doctor_id = ? AND f.patient_id = ? ORDER BY f.follow_up_date DESC`,
-    )
-    .all(doctorId, patientId) as FollowUpRow[];
+export async function getPatientFollowUps(doctorId: string, patientId: string) {
+  const rows = await query<FollowUpRow>(
+    `${selectFollowUp} WHERE f.doctor_id = $1 AND f.patient_id = $2 ORDER BY f.follow_up_date DESC, f.follow_up_time DESC`,
+    [doctorId, patientId],
+  );
   return rows.map(toFollowUp);
 }
 
@@ -111,125 +77,95 @@ type CreateFollowUpInput = {
   patientId: string;
   appointmentId?: string;
   followUpDate: string;
+  followUpTime: string;
   reason?: string;
   notes?: string;
 };
 
-export function createFollowUp(doctorId: string, input: CreateFollowUpInput) {
-  const db = getDatabase();
-  const now = new Date().toISOString();
+/** Throws Error("PATIENT_NOT_FOUND") or Error("APPOINTMENT_NOT_FOUND"). */
+export async function createFollowUp(doctorId: string, input: CreateFollowUpInput) {
+  const patient = await query("SELECT 1 FROM patients WHERE id = $1 AND doctor_id = $2", [input.patientId, doctorId]);
+  if (!patient.length) throw new Error("PATIENT_NOT_FOUND");
 
-  // Validate patient exists and belongs to doctor
-  const patient = db
-    .prepare("SELECT id FROM patients WHERE id = ? AND doctor_id = ?")
-    .get(input.patientId, doctorId);
-  if (!patient) {
-    throw new Error("Patient not found or unauthorized");
-  }
-
-  // Validate appointment if supplied
   if (input.appointmentId) {
-    const appointment = db
-      .prepare(
-        "SELECT id FROM appointments WHERE id = ? AND patient_id = ? AND doctor_id = ?",
-      )
-      .get(input.appointmentId, input.patientId, doctorId);
-    if (!appointment) {
-      throw new Error("Appointment not found or unauthorized");
-    }
+    const appointment = await query(
+      "SELECT 1 FROM appointments WHERE id = $1 AND patient_id = $2 AND doctor_id = $3",
+      [input.appointmentId, input.patientId, doctorId],
+    );
+    if (!appointment.length) throw new Error("APPOINTMENT_NOT_FOUND");
   }
 
   const id = randomUUID();
-  db.prepare(
-    "INSERT INTO follow_ups (id, doctor_id, patient_id, appointment_id, follow_up_date, reason, notes, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)",
-  ).run(
-    id,
-    doctorId,
-    input.patientId,
-    input.appointmentId ?? null,
-    input.followUpDate,
-    input.reason ?? null,
-    input.notes ?? null,
-    now,
-    now,
+  await query(
+    `INSERT INTO follow_ups (id, doctor_id, patient_id, appointment_id, follow_up_date, follow_up_time, reason, notes, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING')`,
+    [
+      id,
+      doctorId,
+      input.patientId,
+      input.appointmentId ?? null,
+      input.followUpDate,
+      input.followUpTime,
+      input.reason ?? null,
+      input.notes ?? null,
+    ],
   );
-  return getFollowUpById(doctorId, id)!;
+  return (await getFollowUpById(doctorId, id))!;
 }
 
-export function completeFollowUp(doctorId: string, id: string) {
-  const followUp = getFollowUpById(doctorId, id);
+async function setStatus(doctorId: string, id: string, status: "COMPLETED" | "CANCELLED") {
+  const followUp = await getFollowUpById(doctorId, id);
   if (!followUp) return { kind: "not-found" as const };
   if (followUp.status !== "PENDING") {
-    return {
-      kind: "invalid-transition" as const,
-      currentStatus: followUp.status,
-    };
+    return { kind: "invalid-transition" as const, currentStatus: followUp.status };
   }
-  const now = new Date().toISOString();
-  getDatabase()
-    .prepare(
-      "UPDATE follow_ups SET status = 'COMPLETED', completed_at = ?, updated_at = ? WHERE id = ? AND doctor_id = ?",
-    )
-    .run(now, now, id, doctorId);
-  return {
-    kind: "updated" as const,
-    followUp: getFollowUpById(doctorId, id)!,
-  };
+  await query(
+    `UPDATE follow_ups SET status = $1, completed_at = CASE WHEN $1 = 'COMPLETED' THEN now() END, updated_at = now()
+     WHERE id = $2 AND doctor_id = $3`,
+    [status, id, doctorId],
+  );
+  return { kind: "updated" as const, followUp: (await getFollowUpById(doctorId, id))! };
 }
 
-export function cancelFollowUp(doctorId: string, id: string) {
-  const followUp = getFollowUpById(doctorId, id);
-  if (!followUp) return { kind: "not-found" as const };
-  if (followUp.status !== "PENDING") {
-    return {
-      kind: "invalid-transition" as const,
-      currentStatus: followUp.status,
-    };
-  }
-  getDatabase()
-    .prepare(
-      "UPDATE follow_ups SET status = 'CANCELLED', updated_at = ? WHERE id = ? AND doctor_id = ?",
-    )
-    .run(new Date().toISOString(), id, doctorId);
-  return {
-    kind: "updated" as const,
-    followUp: getFollowUpById(doctorId, id)!,
-  };
-}
+export const completeFollowUp = (doctorId: string, id: string) => setStatus(doctorId, id, "COMPLETED");
+export const cancelFollowUp = (doctorId: string, id: string) => setStatus(doctorId, id, "CANCELLED");
 
-export function updateFollowUp(
+/**
+ * Changes the date, time, reason or notes of a pending follow-up. A new date
+ * or time resets the reminder. `rescheduled` says whether the patient needs
+ * to hear about it.
+ */
+export async function updateFollowUp(
   doctorId: string,
   id: string,
-  data: Partial<CreateFollowUpInput>,
+  data: { followUpDate?: string; followUpTime?: string; reason?: string; notes?: string },
 ) {
-  const followUp = getFollowUpById(doctorId, id);
+  const followUp = await getFollowUpById(doctorId, id);
   if (!followUp) return { kind: "not-found" as const };
-
-  const db = getDatabase();
-  const now = new Date().toISOString();
-
-  if (data.patientId && data.patientId !== followUp.patientId) {
-    const patient = db
-      .prepare("SELECT id FROM patients WHERE id = ? AND doctor_id = ?")
-      .get(data.patientId, doctorId);
-    if (!patient) {
-      throw new Error("Patient not found or unauthorized");
-    }
+  if (followUp.status !== "PENDING") {
+    return { kind: "invalid-transition" as const, currentStatus: followUp.status };
   }
 
-  db.prepare(
-    "UPDATE follow_ups SET follow_up_date = COALESCE(?, follow_up_date), reason = COALESCE(?, reason), notes = COALESCE(?, notes), reminder_sent_at = CASE WHEN ? != follow_up_date THEN NULL ELSE reminder_sent_at END, updated_at = ? WHERE id = ? AND doctor_id = ?",
-  ).run(
-    data.followUpDate ?? followUp.followUpDate,
-    data.reason !== undefined ? data.reason : followUp.reason,
-    data.notes !== undefined ? data.notes : followUp.notes,
-    data.followUpDate ?? followUp.followUpDate,
-    now,
-    id,
-    doctorId,
+  const date = data.followUpDate ?? followUp.followUpDate;
+  const time = data.followUpTime ?? followUp.followUpTime;
+  const rescheduled = date !== followUp.followUpDate || time !== followUp.followUpTime;
+  await query(
+    `UPDATE follow_ups SET follow_up_date = $1, follow_up_time = $2, reason = $3, notes = $4,
+       reminder_sent_at = CASE WHEN $5 THEN NULL ELSE reminder_sent_at END, updated_at = now()
+     WHERE id = $6 AND doctor_id = $7`,
+    [
+      date,
+      time,
+      data.reason !== undefined ? data.reason || null : followUp.reason,
+      data.notes !== undefined ? data.notes || null : followUp.notes,
+      rescheduled,
+      id,
+      doctorId,
+    ],
   );
-  return {
-    kind: "updated" as const,
-    followUp: getFollowUpById(doctorId, id)!,
-  };
+  return { kind: "updated" as const, followUp: (await getFollowUpById(doctorId, id))!, rescheduled };
+}
+
+export async function markFollowUpReminded(id: string) {
+  await query("UPDATE follow_ups SET reminder_sent_at = now() WHERE id = $1", [id]);
 }

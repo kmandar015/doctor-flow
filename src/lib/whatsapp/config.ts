@@ -5,9 +5,8 @@ import "server-only";
  *
  * - "meta":      real messages through the WhatsApp Cloud API (Meta).
  *                Needs WHATSAPP_PROVIDER=meta plus a token and phone number ID.
- * - "simulated": nothing leaves the machine. Outgoing messages are stored in
- *                the message log, and patients are played from /whatsapp.
- *                Used for demos before Meta is set up.
+ * - "simulated": nothing leaves the server. Messages are only written to the
+ *                message log (shown on each patient's page). For development.
  */
 export type WhatsAppMode = "meta" | "simulated";
 
@@ -15,9 +14,7 @@ export function getWhatsAppConfig() {
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || "";
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || "";
   const mode: WhatsAppMode =
-    process.env.WHATSAPP_PROVIDER === "meta" && accessToken && phoneNumberId
-      ? "meta"
-      : "simulated";
+    process.env.WHATSAPP_PROVIDER === "meta" && accessToken && phoneNumberId ? "meta" : "simulated";
 
   return {
     mode,
@@ -30,11 +27,7 @@ export function getWhatsAppConfig() {
     appSecret: process.env.WHATSAPP_APP_SECRET || "",
     /** The clinic's WhatsApp number as patients see it, e.g. +91 98765 21098. */
     displayNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "",
-    /**
-     * Optional approved template for messages sent outside WhatsApp's 24-hour
-     * window (reminders). One body parameter: the full message text.
-     */
-    reminderTemplate: process.env.WHATSAPP_REMINDER_TEMPLATE || "",
+    /** Language code the templates were approved in, e.g. "en" or "en_US". */
     templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE || "en",
   };
 }

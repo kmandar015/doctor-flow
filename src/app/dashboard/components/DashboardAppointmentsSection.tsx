@@ -25,14 +25,14 @@ export function DashboardAppointmentsSection({
         title="Today's appointments"
         appointments={todaysAppointments}
         onSelect={setSelectedId}
-        viewAllHref="/bookings?status=Confirmed"
+        viewAllHref="/calendar"
       />
       <AppointmentList
         title="Upcoming · confirmed"
         appointments={upcomingAppointments}
         upcoming
         onSelect={setSelectedId}
-        viewAllHref="/bookings?status=Confirmed"
+        viewAllHref="/calendar"
       />
       <AppointmentDetail
         appointmentId={selectedId}
