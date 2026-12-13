@@ -92,7 +92,7 @@ Not recommended here:
 - [ ] `SEED_DEMO_DATA` is **not** set on the clinic's site, so no demo patients.
 - [ ] Doctor login created with `npm run create-doctor`, and `WHATSAPP_DOCTOR_ID` is set to an existing doctor (used for replies from unknown numbers).
 - [ ] The 5 WhatsApp templates are **Approved** in Meta, with a permanent System User token.
-- [ ] Webhook verified and subscribed to **messages**. Test: add yourself as a patient and receive the welcome.
+- [ ] Webhook verified and subscribed to **messages**. Test: add yourself as a patient and receive the registration message.
 - [ ] Reminder job scheduled. Test: call the URL with the bearer header and get `{"sent":…}`.
 - [ ] Database backups turned on (Supabase Pro or Railway backups).
 - [ ] Custom domain with HTTPS. Sign-in cookies are secure-only in production.

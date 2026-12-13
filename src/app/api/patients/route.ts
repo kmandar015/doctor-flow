@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
       address: text(input.address),
       notes: text(input.notes),
     });
-    // New patient: "Hi, welcome to the clinic" on WhatsApp.
+    // New patient: "You are now registered at <clinic>" on WhatsApp.
     await notifyWelcome(patient);
     // Return as PatientWithStats shape (no appointments yet)
     return NextResponse.json(

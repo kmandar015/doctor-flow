@@ -4,7 +4,7 @@ DoctorFlow sends patients **notifications only**. Patients don't book or chat on
 
 | When | What the patient gets | Template |
 |---|---|---|
-| The doctor adds a new patient (or books one whose number is new) | "Hi Aarav, welcome to Meera Care Clinic! …" | `patient_welcome` |
+| The doctor adds a new patient (or books one whose number is new) | "Hi Aarav, you are now registered as a patient at Meera Care Clinic. …" | `patient_registered` |
 | The doctor books an appointment or sets a follow-up | "…your follow-up visit with Dr. Meera Shah is scheduled for Tue, 15 Dec at 4:30 pm…" | `visit_scheduled` |
 | The doctor changes the date or time | "…has been moved to …" | `visit_rescheduled` |
 | The doctor cancels it | "…has been cancelled…" | `visit_cancelled` |
@@ -39,11 +39,11 @@ When Meta asks for samples, use the example values given with each template.
 
 | Name | Body | Sample values |
 |---|---|---|
-| `patient_welcome` | `Hi {{1}}, welcome to {{2}}! We will send your appointment and follow-up updates on this number. Please save it.` | Aarav · Meera Care Clinic |
+| `patient_registered` | `Hi {{1}}, you are now registered as a patient at {{2}}. Your appointment and follow-up updates will be sent to this number.` | Aarav · Meera Care Clinic |
 | `visit_scheduled` | `Hi {{1}}, your {{2}} with {{3}} is scheduled for {{4}} at {{5}}. Please arrive 10 minutes early.` | Aarav · follow-up visit · Dr. Meera Shah, Meera Care Clinic · Tue, 15 Dec · 4:30 pm |
-| `visit_rescheduled` | `Hi {{1}}, your {{2}} with {{3}} has been moved to {{4}} at {{5}}.` | Aarav · appointment · Dr. Meera Shah, Meera Care Clinic · Wed, 16 Dec · 11:00 am |
+| `visit_rescheduled` | `Hi {{1}}, your {{2}} with {{3}} has been moved to {{4}} at {{5}}. Please arrive 10 minutes early, and contact the clinic if the new time does not suit you.` | Aarav · appointment · Dr. Meera Shah, Meera Care Clinic · Wed, 16 Dec · 11:00 am |
 | `visit_cancelled` | `Hi {{1}}, your {{2}} with {{3}} on {{4}} at {{5}} has been cancelled. Please contact the clinic if you need a new time.` | Aarav · appointment · Dr. Meera Shah, Meera Care Clinic · Tue, 15 Dec · 4:30 pm |
-| `visit_reminder` | `Reminder: Hi {{1}}, your {{2}} with {{3}} is tomorrow, {{4}} at {{5}}.` | Aarav · follow-up visit · Dr. Meera Shah, Meera Care Clinic · Tue, 15 Dec · 4:30 pm |
+| `visit_reminder` | `Reminder: Hi {{1}}, your {{2}} with {{3}} is tomorrow, {{4}} at {{5}}. Please arrive 10 minutes early and bring any previous prescriptions or reports.` | Aarav · follow-up visit · Dr. Meera Shah, Meera Care Clinic · Tue, 15 Dec · 4:30 pm |
 
 Approval usually takes minutes to a few hours. Until a template is approved, sends that use it show as **not delivered** on the patient's page, with Meta's reason when you hover.
 

@@ -214,7 +214,7 @@
                 }
               }
             },
-            "description": "Creates a new patient + appointment. Status is CONFIRMED; a new patient gets the WhatsApp welcome."
+            "description": "Creates a new patient + appointment. Status is CONFIRMED; a new patient gets the WhatsApp registration message."
           }
         },
         {

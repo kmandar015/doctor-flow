@@ -21,7 +21,7 @@ Show today's appointments, follow-ups due today and overdue, and upcoming visits
 
 **2. A new patient walks in (2 min).**
 **Patients → Register patient**: enter the client's own phone number.
-- Their phone gets "Hi …, welcome to Meera Care Clinic!".
+- Their phone gets "Hi …, you are now registered as a patient at Meera Care Clinic."
 - Open the patient's page: the message is there with its delivery status (sent, delivered, read).
 
 **3. The doctor sets a follow-up (2 min).**

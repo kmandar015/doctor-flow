@@ -7,8 +7,9 @@
  * {{1}}, {{2}}, ... are filled in from `params`, in order.
  */
 export const TEMPLATES = {
-  patient_welcome: {
-    body: "Hi {{1}}, welcome to {{2}}! We will send your appointment and follow-up updates on this number. Please save it.",
+  // Worded as a registration notice: Meta files a plain "welcome" as Marketing.
+  patient_registered: {
+    body: "Hi {{1}}, you are now registered as a patient at {{2}}. Your appointment and follow-up updates will be sent to this number.",
     example: ["Aarav", "Meera Care Clinic"],
   },
   visit_scheduled: {
@@ -16,7 +17,7 @@ export const TEMPLATES = {
     example: ["Aarav", "follow-up visit", "Dr. Meera Shah, Meera Care Clinic", "Tue, 15 Dec", "4:30 pm"],
   },
   visit_rescheduled: {
-    body: "Hi {{1}}, your {{2}} with {{3}} has been moved to {{4}} at {{5}}.",
+    body: "Hi {{1}}, your {{2}} with {{3}} has been moved to {{4}} at {{5}}. Please arrive 10 minutes early, and contact the clinic if the new time does not suit you.",
     example: ["Aarav", "appointment", "Dr. Meera Shah, Meera Care Clinic", "Wed, 16 Dec", "11:00 am"],
   },
   visit_cancelled: {
@@ -24,7 +25,7 @@ export const TEMPLATES = {
     example: ["Aarav", "appointment", "Dr. Meera Shah, Meera Care Clinic", "Tue, 15 Dec", "4:30 pm"],
   },
   visit_reminder: {
-    body: "Reminder: Hi {{1}}, your {{2}} with {{3}} is tomorrow, {{4}} at {{5}}.",
+    body: "Reminder: Hi {{1}}, your {{2}} with {{3}} is tomorrow, {{4}} at {{5}}. Please arrive 10 minutes early and bring any previous prescriptions or reports.",
     example: ["Aarav", "follow-up visit", "Dr. Meera Shah, Meera Care Clinic", "Tue, 15 Dec", "4:30 pm"],
   },
 } as const;

@@ -1,7 +1,7 @@
 # DoctorFlow
 
 A practice dashboard for one doctor or clinic. The doctor records patients, books appointments and sets follow-ups. Patients are kept informed on **WhatsApp** automatically:
-- a welcome message when they are added
+- a registration message when they are added
 - a message when a visit is booked, moved or cancelled
 - a reminder the day before
 

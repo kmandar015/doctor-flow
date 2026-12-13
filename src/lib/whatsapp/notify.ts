@@ -111,12 +111,12 @@ async function announce(visit: Visit, event: "scheduled" | "rescheduled") {
 
 // ─── Patients ─────────────────────────────────────────────────────────────────
 
-/** "Hi, welcome to <clinic>" for a patient the doctor just added. */
+/** "You are now registered as a patient at <clinic>", once, for a patient the doctor just added. */
 export async function notifyWelcome(patient: Patient) {
   const doctor = await getDoctorById(patient.doctorId);
   const result = await sendTemplate(
     patient.phone,
-    "patient_welcome",
+    "patient_registered",
     [firstName(patient.name), doctor?.clinicName ?? "our clinic"],
     { doctorId: patient.doctorId, kind: "WELCOME" },
   );

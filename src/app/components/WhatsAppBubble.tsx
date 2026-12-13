@@ -11,7 +11,7 @@ export type BubbleMessage = {
 };
 
 const kindLabel: Record<string, string> = {
-  WELCOME: "Welcome",
+  WELCOME: "Registered",
   APPOINTMENT_SCHEDULED: "Appointment booked",
   APPOINTMENT_RESCHEDULED: "Appointment moved",
   APPOINTMENT_CANCELLED: "Appointment cancelled",
