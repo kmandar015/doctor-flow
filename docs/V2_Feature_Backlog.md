@@ -131,7 +131,7 @@ The dashboard also had a "This month" summary card.
 ## Roadmap ideas (not built yet)
 
 1. **Admin panel** for the owner: create clinics and doctors, set logins, switch access on or off.
-2. **One WhatsApp number per clinic**: store each clinic's `phone_number_id` and route the webhook by it. Today one deployment serves one number, set with `WHATSAPP_DOCTOR_ID`.
+2. **One WhatsApp number per clinic**: store each clinic's `phone_number_id` and route the webhook by it. Today all doctors share one number, with the clinic named in each message; replies go to the doctor who last messaged that patient.
 3. **Billing**: manual (UPI or bank transfer) first, Razorpay Subscriptions later.
 4. **Meta Tech Provider and Embedded Signup**, so clinics connect their own WhatsApp number.
 5. **Patient self-booking** again, with sections 1, 2 and 4 together, as a paid add-on.

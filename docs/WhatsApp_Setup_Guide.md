@@ -11,6 +11,8 @@ DoctorFlow sends patients **notifications only**. Patients don't book or chat on
 | The day before, sent by the reminder job | "Reminder: … is tomorrow, …" | `visit_reminder` |
 | The patient writes to the number | One auto-reply a day: "This number only sends appointment updates … please call <clinic phone>." | free text |
 
+**Several doctors, one number.** Every doctor's patients get messages from the same WhatsApp number, with the doctor and clinic named in each message. When a patient replies, the reply is saved under the doctor who last messaged them (or who registered them), and the auto-reply gives that doctor's phone. `WHATSAPP_DOCTOR_ID` only catches replies from numbers no doctor knows. Because the number serves many clinics, give it your own business's display name (for example "DoctorFlow"), not a clinic's.
+
 Until this is set up, the app runs in **demo mode** (`WHATSAPP_PROVIDER=simulated`). Nothing is sent, and each message is saved and shown on the patient's page marked "demo".
 
 ---

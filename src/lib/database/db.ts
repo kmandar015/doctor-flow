@@ -171,6 +171,9 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS whatsapp_messages_patient_idx ON whatsapp_messages (doctor_id, patient_id, created_at);
   CREATE INDEX IF NOT EXISTS whatsapp_messages_phone_idx ON whatsapp_messages (doctor_id, phone, created_at);
+  -- Incoming replies are matched to a doctor by the sender's phone alone.
+  CREATE INDEX IF NOT EXISTS whatsapp_messages_sender_idx ON whatsapp_messages (phone, created_at) WHERE direction = 'OUT';
+  CREATE INDEX IF NOT EXISTS patients_phone_idx ON patients (phone);
   CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_messages_provider_idx
     ON whatsapp_messages (provider_message_id) WHERE provider_message_id IS NOT NULL;
 `;

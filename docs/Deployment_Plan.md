@@ -62,7 +62,7 @@ Not recommended here:
    npm run create-doctor -- --email dr@clinic.in --name "Dr. Name" --clinic "Clinic Name" --phone "+91 98765 43210" --specialization "General Physician"
    ```
 
-   It prints the doctor ID and a password. Set `WHATSAPP_DOCTOR_ID` to that ID. Run the same command again with only `--email` to reset a password.
+   It prints the doctor ID and a password. For the first doctor, set `WHATSAPP_DOCTOR_ID` to that ID: it receives replies from numbers no doctor knows. Later doctors need nothing extra, because all doctors share one WhatsApp number and each patient's reply goes to their own doctor. Run the same command again with only `--email` to reset a password.
 8. Reminders: add a Railway **Cron** service (schedule `30 4 * * *`, which is 10:00 IST) that runs:
 
    ```bash
@@ -90,7 +90,7 @@ Not recommended here:
 
 - [ ] `AUTH_SECRET`, `CRON_SECRET`, `WHATSAPP_APP_SECRET` set. Each is long and random.
 - [ ] `SEED_DEMO_DATA` is **not** set on the clinic's site, so no demo patients.
-- [ ] Doctor login created with `npm run create-doctor`, and `WHATSAPP_DOCTOR_ID` matches it.
+- [ ] Doctor login created with `npm run create-doctor`, and `WHATSAPP_DOCTOR_ID` is set to an existing doctor (used for replies from unknown numbers).
 - [ ] The 5 WhatsApp templates are **Approved** in Meta, with a permanent System User token.
 - [ ] Webhook verified and subscribed to **messages**. Test: add yourself as a patient and receive the welcome.
 - [ ] Reminder job scheduled. Test: call the URL with the bearer header and get `{"sent":…}`.

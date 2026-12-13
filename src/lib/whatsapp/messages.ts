@@ -65,6 +65,26 @@ export async function logMessage(input: {
   return id;
 }
 
+/**
+ * Which doctor an incoming WhatsApp message belongs to. All doctors share one
+ * number, so the sender's phone decides: the doctor who last messaged that
+ * number, else the doctor who most recently registered it, else the fallback.
+ */
+export async function doctorForIncoming(phone: string, fallbackDoctorId: string) {
+  const row = await queryOne<{ doctorId: string }>(
+    `SELECT doctor_id AS "doctorId" FROM (
+       (SELECT doctor_id, 1 AS source, created_at FROM whatsapp_messages
+        WHERE phone = $1 AND direction = 'OUT' ORDER BY created_at DESC LIMIT 1)
+       UNION ALL
+       (SELECT doctor_id, 2 AS source, created_at FROM patients
+        WHERE phone = $1 ORDER BY created_at DESC LIMIT 1)
+     ) AS candidates
+     ORDER BY source LIMIT 1`,
+    [phone],
+  );
+  return row?.doctorId ?? fallbackDoctorId;
+}
+
 /** True when Meta already delivered this incoming message to us (webhooks retry). */
 export async function isDuplicateIncoming(providerMessageId: string) {
   return !!(await queryOne("SELECT 1 FROM whatsapp_messages WHERE provider_message_id = $1", [providerMessageId]));

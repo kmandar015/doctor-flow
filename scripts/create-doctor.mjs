@@ -66,7 +66,7 @@ try {
       [id, args.name, args.email, args.phone, args.specialization, args.clinic, hashPassword(password)],
     );
     console.log(`Doctor created: ${args.name} <${args.email}>`);
-    console.log(`Doctor ID: ${id}   (set WHATSAPP_DOCTOR_ID to this)`);
+    console.log(`Doctor ID: ${id}   (for the first doctor, also set WHATSAPP_DOCTOR_ID to this)`);
   }
   if (generated) console.log(`Password: ${password}   (shown once; share it privately)`);
 } catch (error) {

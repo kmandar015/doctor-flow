@@ -7,6 +7,7 @@ import { sendText } from "@/lib/whatsapp/client";
 import { getWhatsAppConfig } from "@/lib/whatsapp/config";
 import {
   autoRepliedRecently,
+  doctorForIncoming,
   isDuplicateIncoming,
   logMessage,
   updateMessageStatus,
@@ -69,9 +70,17 @@ function messageText(message: IncomingMessage) {
  * patient writes is logged, and they get one polite reply per day pointing
  * them to the clinic's phone.
  */
-async function handleIncoming(doctorId: string, message: IncomingMessage) {
+async function handleIncoming(message: IncomingMessage) {
   const phone = normalizePhone(`+${message.from}`);
   if (!phone || (await isDuplicateIncoming(message.id))) return;
+
+  // The reply goes to the patient's own doctor, so their clinic's phone is given.
+  const doctorId = await doctorForIncoming(phone, getWhatsAppDoctorId());
+  const doctor = await getDoctorById(doctorId);
+  if (!doctor) {
+    console.warn(`WhatsApp message from an unknown number skipped: WHATSAPP_DOCTOR_ID "${doctorId}" is not a doctor.`);
+    return;
+  }
 
   await logMessage({
     doctorId,
@@ -84,9 +93,8 @@ async function handleIncoming(doctorId: string, message: IncomingMessage) {
   });
 
   if (await autoRepliedRecently(doctorId, phone)) return;
-  const doctor = await getDoctorById(doctorId);
-  const clinic = doctor?.clinicName ?? "the clinic";
-  const call = doctor?.phone ? ` please call ${doctor.phone}` : " please contact the clinic";
+  const clinic = doctor.clinicName || "the clinic";
+  const call = doctor.phone ? ` please call ${doctor.phone}` : " please contact the clinic";
   await sendText(
     phone,
     `Thank you for your message. This number only sends appointment updates from ${clinic} and is not monitored. To book or ask anything,${call}.`,
@@ -118,7 +126,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
   }
 
-  const doctorId = getWhatsAppDoctorId();
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
       for (const update of change.value?.statuses ?? []) {
@@ -132,7 +139,7 @@ export async function POST(request: NextRequest) {
         );
       }
       for (const message of change.value?.messages ?? []) {
-        await handleIncoming(doctorId, message);
+        await handleIncoming(message);
       }
     }
   }

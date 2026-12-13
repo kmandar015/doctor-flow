@@ -24,8 +24,9 @@ export async function getCurrentDoctorId(): Promise<string> {
 }
 
 /**
- * The doctor that WhatsApp messages belong to. The webhook has no browser
- * session, so the clinic's WhatsApp number maps to one doctor via env.
+ * The doctor that gets WhatsApp messages from numbers no doctor has
+ * messaged or registered. Every other reply goes to the patient's own
+ * doctor (see doctorForIncoming).
  */
 export function getWhatsAppDoctorId() {
   return (
